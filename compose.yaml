@@ -25,6 +25,70 @@ services:
             - pgsql
             - redis
             - mailpit
+    # Queue workers (all supervisors from config/horizon.php: default, imports,
+    # video). Same image and code mount as the app. After changing job code,
+    # run `sail artisan horizon:terminate`: Docker restarts it with the new code.
+    horizon:
+        build:
+            context: './vendor/laravel/sail/runtimes/8.5'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        image: 'sail-8.5/app'
+        command:
+            [
+                '/usr/bin/php',
+                '-d',
+                'variables_order=EGPCS',
+                '/var/www/html/artisan',
+                'horizon',
+            ]
+        restart: unless-stopped
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            pgsql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+    # Runs the scheduled tasks (routes/console.php) every minute.
+    scheduler:
+        build:
+            context: './vendor/laravel/sail/runtimes/8.5'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        image: 'sail-8.5/app'
+        command:
+            [
+                '/usr/bin/php',
+                '-d',
+                'variables_order=EGPCS',
+                '/var/www/html/artisan',
+                'schedule:work',
+            ]
+        restart: unless-stopped
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            pgsql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
     pgsql:
         image: 'postgres:18-alpine'
         ports:

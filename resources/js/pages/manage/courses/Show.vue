@@ -7,6 +7,7 @@ import {
     FileText,
     ListChecks,
     Lock,
+    Network,
     Search,
     Users,
     Video,
@@ -33,6 +34,7 @@ import {
     update,
 } from '@/routes/manage/courses';
 import { update as updateCompanies } from '@/routes/manage/courses/companies';
+import { update as updateDistributors } from '@/routes/manage/courses/distributors';
 import { update as updateLearners } from '@/routes/manage/courses/learners';
 import { transcode } from '@/routes/manage/materials';
 
@@ -55,9 +57,18 @@ type Module = {
     materials: Material[];
 };
 
+type DistributorOption = {
+    id: number;
+    name: string;
+    companies_count: number;
+    assigned_companies_count: number;
+    assigned: boolean;
+};
+
 type CompanyOption = {
     id: number;
     name: string;
+    distributor: { id: number; name: string };
     learners_count: number;
     enrolled_count: number;
     assigned: boolean;
@@ -82,9 +93,14 @@ const props = defineProps<{
         created_at: string;
     };
     modules: Module[];
+    /** Catalogue options; superadmin only. */
+    distributors: DistributorOption[];
+    /** Companies the user may give the course to (ADR-0008). */
     companies: CompanyOption[];
     learners: LearnerOption[];
     canAdminister: boolean;
+    canAssignCompanies: boolean;
+    canPreview: boolean;
 }>();
 
 setLayoutProps({
@@ -95,7 +111,49 @@ setLayoutProps({
     ],
 });
 
-// --- Companies (superadmin) ---------------------------------------------
+// --- Distributors (superadmin) -------------------------------------------
+const selectedDistributors = ref<number[]>([]);
+const savingDistributors = ref(false);
+
+watch(
+    () => props.distributors,
+    (distributors) => {
+        selectedDistributors.value = distributors
+            .filter((d) => d.assigned)
+            .map((d) => d.id);
+    },
+    { immediate: true },
+);
+
+const distributorsDirty = computed(() => {
+    const original = props.distributors
+        .filter((d) => d.assigned)
+        .map((d) => d.id)
+        .sort();
+    const current = [...selectedDistributors.value].sort();
+
+    return original.join(',') !== current.join(',');
+});
+
+const losingCompanies = computed(() =>
+    props.distributors
+        .filter((d) => d.assigned && !selectedDistributors.value.includes(d.id))
+        .reduce((sum, d) => sum + d.assigned_companies_count, 0),
+);
+
+function saveDistributors(): void {
+    router.put(
+        updateDistributors.url(props.course.id),
+        { distributor_ids: selectedDistributors.value },
+        {
+            preserveScroll: true,
+            onStart: () => (savingDistributors.value = true),
+            onFinish: () => (savingDistributors.value = false),
+        },
+    );
+}
+
+// --- Companies (superadmin, distributor admin) ---------------------------
 const selectedCompanies = ref<number[]>([]);
 const savingCompanies = ref(false);
 
@@ -117,6 +175,25 @@ const companiesDirty = computed(() => {
     const current = [...selectedCompanies.value].sort();
 
     return original.join(',') !== current.join(',');
+});
+
+// Grouped by distributor; a distributor admin only ever sees one group.
+const companyGroups = computed(() => {
+    const groups = new Map<
+        number,
+        { id: number; name: string; companies: CompanyOption[] }
+    >();
+
+    for (const company of props.companies) {
+        const group = groups.get(company.distributor.id) ?? {
+            ...company.distributor,
+            companies: [],
+        };
+        group.companies.push(company);
+        groups.set(company.distributor.id, group);
+    }
+
+    return [...groups.values()];
 });
 
 const losingAccess = computed(() =>
@@ -246,9 +323,9 @@ function toggleSequential(): void {
 }
 
 const enrolledCount = computed(() => selectedLearners.value.length);
-// An admin only sees courses available to the own company.
+// A company admin only sees courses available to the own company.
 const hasCompanies = computed(
-    () => !props.canAdminister || props.companies.some((c) => c.assigned),
+    () => !props.canAssignCompanies || props.companies.some((c) => c.assigned),
 );
 
 const videoBadge = {
@@ -267,7 +344,7 @@ const videoBadge = {
             <Badge :variant="course.is_published ? 'success' : 'secondary'">{{
                 course.is_published ? 'Közzétéve' : 'Piszkozat'
             }}</Badge>
-            <Button variant="outline" as-child>
+            <Button v-if="canPreview" variant="outline" as-child>
                 <Link :href="preview(course.slug)"><Eye /> Tanulói nézet</Link>
             </Button>
             <template v-if="canAdminister">
@@ -359,9 +436,75 @@ const videoBadge = {
         </label>
     </section>
 
-    <!-- Companies (superadmin) -->
+    <!-- Distributors (superadmin) -->
     <section
         v-if="canAdminister"
+        class="grid gap-3"
+        aria-labelledby="course-distributors"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 id="course-distributors" class="text-lg font-semibold">
+                    Disztribútorok
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    A kurzus a kijelölt disztribútorok kínálatába kerül. Ezt
+                    csak a disztribútor cégei kaphatják meg.
+                </p>
+            </div>
+            <Button
+                :disabled="!distributorsDirty || savingDistributors"
+                @click="saveDistributors"
+                >Disztribútorok mentése</Button
+            >
+        </div>
+
+        <EmptyState
+            v-if="distributors.length === 0"
+            :icon="Network"
+            title="Még nincs disztribútor"
+            description="Vegyen fel egy disztribútort, hogy a kínálatába tehesse a kurzust."
+        />
+        <div
+            v-else
+            class="grid gap-2 rounded-lg border border-border bg-card p-(--kep-card-pad) sm:grid-cols-2 lg:grid-cols-3"
+        >
+            <label
+                v-for="distributor in distributors"
+                :key="distributor.id"
+                class="kep-check min-h-11 items-center"
+            >
+                <input
+                    v-model="selectedDistributors"
+                    type="checkbox"
+                    :value="distributor.id"
+                />
+                <span>
+                    {{ distributor.name }}
+                    <span
+                        class="block text-xs text-muted-foreground tabular-nums"
+                        >{{ distributor.companies_count }} cég<template
+                            v-if="distributor.assigned_companies_count > 0"
+                            >, ebből
+                            {{ distributor.assigned_companies_count }} kapta
+                            meg</template
+                        ></span
+                    >
+                </span>
+            </label>
+        </div>
+        <Alert v-if="losingCompanies > 0" variant="warning">
+            <CircleAlert />
+            <AlertDescription>
+                Mentés után {{ losingCompanies }} cégről lekerül a kurzus, és a
+                tanulóik hozzáférése is megszűnik. Az eredményeik megmaradnak.
+            </AlertDescription>
+        </Alert>
+    </section>
+
+    <!-- Companies (superadmin, distributor admin) -->
+    <section
+        v-if="canAssignCompanies"
         class="grid gap-3"
         aria-labelledby="course-companies"
     >
@@ -386,36 +529,56 @@ const videoBadge = {
         <EmptyState
             v-if="companies.length === 0"
             :icon="Building2"
-            title="Még nincs cég"
-            description="Vegyen fel egy céget, hogy hozzá rendelhesse a kurzust."
+            :title="
+                canAdminister
+                    ? 'Nincs kijelölhető cég'
+                    : 'Még nincs felvett cége'
+            "
+            :description="
+                canAdminister
+                    ? 'Előbb tegye a kurzust egy olyan disztribútor kínálatába, amelyhez cég tartozik.'
+                    : 'Vegyen fel egy céget, hogy hozzá rendelhesse a kurzust.'
+            "
         />
-        <div
-            v-else
-            class="grid gap-2 rounded-lg border border-border bg-card p-(--kep-card-pad) sm:grid-cols-2 lg:grid-cols-3"
-        >
-            <label
-                v-for="company in companies"
-                :key="company.id"
-                class="kep-check min-h-11 items-center"
+        <template v-else>
+            <div
+                v-for="group in companyGroups"
+                :key="group.id"
+                class="grid gap-2 rounded-lg border border-border bg-card p-(--kep-card-pad)"
             >
-                <input
-                    v-model="selectedCompanies"
-                    type="checkbox"
-                    :value="company.id"
-                />
-                <span>
-                    {{ company.name }}
-                    <span
-                        class="block text-xs text-muted-foreground tabular-nums"
-                        >{{ company.learners_count }} tanuló<template
-                            v-if="company.enrolled_count > 0"
-                            >, ebből
-                            {{ company.enrolled_count }} beiratkozott</template
-                        ></span
+                <h3
+                    v-if="companyGroups.length > 1 || canAdminister"
+                    class="text-sm font-semibold"
+                >
+                    {{ group.name }}
+                </h3>
+                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <label
+                        v-for="company in group.companies"
+                        :key="company.id"
+                        class="kep-check min-h-11 items-center"
                     >
-                </span>
-            </label>
-        </div>
+                        <input
+                            v-model="selectedCompanies"
+                            type="checkbox"
+                            :value="company.id"
+                        />
+                        <span>
+                            {{ company.name }}
+                            <span
+                                class="block text-xs text-muted-foreground tabular-nums"
+                                >{{ company.learners_count }} tanuló<template
+                                    v-if="company.enrolled_count > 0"
+                                    >, ebből
+                                    {{ company.enrolled_count }}
+                                    beiratkozott</template
+                                ></span
+                            >
+                        </span>
+                    </label>
+                </div>
+            </div>
+        </template>
         <Alert v-if="losingAccess > 0" variant="warning">
             <CircleAlert />
             <AlertDescription>

@@ -4,15 +4,18 @@ namespace Database\Seeders;
 
 use App\Enums\UserRole;
 use App\Models\Company;
+use App\Models\Distributor;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
  * Local demo data: every account uses the password "password".
  *
- *   superadmin@example.com   superadmin
- *   admin@example.com        admin of Nagy és Társa Kft.
- *   test@example.com         learner of Nagy és Társa Kft.
+ *   superadmin@example.com     superadmin
+ *   distributor@example.com    distributor admin of Tudásháló Partner Kft.
+ *   distributor2@example.com   distributor admin of Alföldi Képzési Partner Kft.
+ *   admin@example.com          company admin of Nagy és Társa Kft. (Tudásháló)
+ *   test@example.com           learner of Nagy és Társa Kft.
  */
 class DatabaseSeeder extends Seeder
 {
@@ -20,16 +23,19 @@ class DatabaseSeeder extends Seeder
     {
         $superAdmin = $this->account('Kovács Gábor', 'superadmin@example.com', UserRole::SuperAdmin);
 
-        $companies = collect([
-            ['name' => 'Nagy és Társa Kft.', 'email' => 'iroda@nagyestarsa.example', 'vat_id' => '12345678-2-41', 'phone' => '+36 1 234 5678'],
-            ['name' => 'Budai Logisztika Zrt.', 'email' => 'info@budailogisztika.example', 'vat_id' => '23456789-2-13', 'phone' => '+36 1 345 6789'],
-            ['name' => 'Tisza Élelmiszer Kft.', 'email' => 'hr@tiszaelelmiszer.example', 'vat_id' => '34567890-2-06', 'phone' => '+36 62 456 789'],
-        ])->map(fn (array $data) => Company::query()->firstOrCreate(['name' => $data['name']], $data));
+        $tudashalo = $this->distributor(['name' => 'Tudásháló Partner Kft.', 'email' => 'iroda@tudashalo.example', 'vat_id' => '11223344-2-42', 'phone' => '+36 1 555 1234']);
+        $alfoldi = $this->distributor(['name' => 'Alföldi Képzési Partner Kft.', 'email' => 'info@alfoldikepzes.example', 'vat_id' => '22334455-2-06', 'phone' => '+36 62 555 678']);
 
-        [$nagy, $budai, $tisza] = $companies->all();
+        $tudashaloAdmin = $this->account('Németh Ádám', 'distributor@example.com', UserRole::DistributorAdmin, distributor: $tudashalo, creator: $superAdmin);
+        $alfoldiAdmin = $this->account('Balogh Zsuzsanna', 'distributor2@example.com', UserRole::DistributorAdmin, distributor: $alfoldi, creator: $superAdmin);
 
-        $this->account('Szabó Katalin', 'admin@example.com', UserRole::Admin, $nagy, $superAdmin);
-        $this->account('Horváth Péter', 'admin.budai@example.com', UserRole::Admin, $budai, $superAdmin);
+        $nagy = $this->company($tudashalo, ['name' => 'Nagy és Társa Kft.', 'email' => 'iroda@nagyestarsa.example', 'vat_id' => '12345678-2-41', 'phone' => '+36 1 234 5678']);
+        $budai = $this->company($tudashalo, ['name' => 'Budai Logisztika Zrt.', 'email' => 'info@budailogisztika.example', 'vat_id' => '23456789-2-13', 'phone' => '+36 1 345 6789']);
+        $tisza = $this->company($alfoldi, ['name' => 'Tisza Élelmiszer Kft.', 'email' => 'hr@tiszaelelmiszer.example', 'vat_id' => '34567890-2-06', 'phone' => '+36 62 456 789']);
+
+        $this->account('Szabó Katalin', 'admin@example.com', UserRole::CompanyAdmin, $nagy, $tudashaloAdmin);
+        $this->account('Horváth Péter', 'admin.budai@example.com', UserRole::CompanyAdmin, $budai, $tudashaloAdmin);
+        $this->account('Kelemen Ildikó', 'admin.tisza@example.com', UserRole::CompanyAdmin, $tisza, $alfoldiAdmin);
 
         $this->account('Teszt Tanuló', 'test@example.com', UserRole::Learner, $nagy);
 
@@ -44,14 +50,33 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function account(string $name, string $email, UserRole $role, ?Company $company = null, ?User $creator = null): User
+    /** @param  array<string, string>  $data */
+    private function distributor(array $data): Distributor
     {
+        return Distributor::query()->firstOrCreate(['name' => $data['name']], $data);
+    }
+
+    /** @param  array<string, string>  $data */
+    private function company(Distributor $distributor, array $data): Company
+    {
+        return Company::query()->firstOrCreate(['name' => $data['name']], [...$data, 'distributor_id' => $distributor->id]);
+    }
+
+    private function account(
+        string $name,
+        string $email,
+        UserRole $role,
+        ?Company $company = null,
+        ?User $creator = null,
+        ?Distributor $distributor = null,
+    ): User {
         $user = User::query()->firstOrNew(['email' => $email]);
 
         $user->fill([
             'name' => $name,
             'password' => 'password',
             'role' => $role,
+            'distributor_id' => $distributor?->id,
             'company_id' => $company?->id,
             'created_by_user_id' => $creator?->id,
         ]);

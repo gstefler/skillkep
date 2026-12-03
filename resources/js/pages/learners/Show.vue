@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { BookOpen } from '@lucide/vue';
 import DataTable from '@/components/DataTable.vue';
 import ProgressBar from '@/components/ProgressBar.vue';
 import { Badge } from '@/components/ui/badge';
-import { computed } from 'vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
+import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
 import { show as showCompany } from '@/routes/companies';
 import { destroy, index, show } from '@/routes/learners';
@@ -45,9 +45,7 @@ setLayoutProps({
     ],
 });
 
-const isSuperAdmin = computed(
-    () => usePage().props.auth.user.role === 'superadmin',
-);
+const { canManageCompanies } = useRole();
 </script>
 
 <template>
@@ -85,7 +83,7 @@ const isSuperAdmin = computed(
                 <dt class="text-xs font-medium text-subtle">Cég</dt>
                 <dd>
                     <Link
-                        v-if="learner.company && isSuperAdmin"
+                        v-if="learner.company && canManageCompanies"
                         :href="showCompany(learner.company.id)"
                         class="text-link hover:underline"
                         >{{ learner.company.name }}</Link

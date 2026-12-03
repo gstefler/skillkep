@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Company;
+use App\Models\Distributor;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -16,6 +17,7 @@ class CompanyFactory extends Factory
     public function definition(): array
     {
         return [
+            'distributor_id' => Distributor::factory(),
             'name' => fake()->unique()->company(),
             'email' => fake()->unique()->companyEmail(),
             'vat_id' => fake()->numerify('########-#-##'),

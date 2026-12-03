@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { Building2, Plus } from '@lucide/vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
 import DataTable from '@/components/DataTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
+import { useRole } from '@/composables/useRole';
 import { create, destroy, edit, index, show } from '@/routes/companies';
+import { show as showDistributor } from '@/routes/distributors';
 
 defineOptions({
     layout: {
@@ -25,11 +28,12 @@ type Company = {
     email: string;
     vat_id: string | null;
     phone: string | null;
+    distributor: { id: number; name: string };
     learners_count: number;
     admins_count: number;
 };
 
-defineProps<{
+const props = defineProps<{
     companies: {
         data: Company[];
         links: { url: string | null; label: string; active: boolean }[];
@@ -37,7 +41,27 @@ defineProps<{
         to: number | null;
         total: number;
     };
+    /** Filter options; superadmin only. */
+    distributors: { id: number; name: string }[];
+    filters: { distributor: number | null };
 }>();
+
+const { isSuperAdmin } = useRole();
+
+function filterByDistributor(value: string | number | null | undefined): void {
+    router.get(
+        index.url(),
+        { distributor: value || undefined },
+        { preserveState: true, replace: true },
+    );
+}
+
+const createHref = () =>
+    create({
+        query: props.filters.distributor
+            ? { distributor: props.filters.distributor }
+            : {},
+    });
 </script>
 
 <template>
@@ -50,10 +74,33 @@ defineProps<{
     >
         <template #actions>
             <Button as-child>
-                <Link :href="create()"><Plus /> Cég felvétele</Link>
+                <Link :href="createHref()"><Plus /> Cég felvétele</Link>
             </Button>
         </template>
     </PageHeader>
+
+    <div
+        v-if="isSuperAdmin && distributors.length > 0"
+        class="grid max-w-xs gap-2"
+    >
+        <label for="distributor-filter" class="text-sm font-medium"
+            >Disztribútor</label
+        >
+        <NativeSelect
+            id="distributor-filter"
+            :model-value="filters.distributor ?? ''"
+            @update:model-value="filterByDistributor"
+        >
+            <option value="">Összes disztribútor</option>
+            <option
+                v-for="distributor in distributors"
+                :key="distributor.id"
+                :value="distributor.id"
+            >
+                {{ distributor.name }}
+            </option>
+        </NativeSelect>
+    </div>
 
     <EmptyState
         v-if="companies.data.length === 0"
@@ -62,7 +109,7 @@ defineProps<{
         description="Vegye fel az első céget, utána tanulókat és adminisztrátorokat rendelhet hozzá."
     >
         <Button as-child>
-            <Link :href="create()">Cég felvétele</Link>
+            <Link :href="createHref()">Cég felvétele</Link>
         </Button>
     </EmptyState>
 
@@ -71,6 +118,7 @@ defineProps<{
             <thead>
                 <tr>
                     <th>Cég</th>
+                    <th v-if="isSuperAdmin">Disztribútor</th>
                     <th>E-mail-cím</th>
                     <th>Adószám</th>
                     <th>Telefonszám</th>
@@ -86,6 +134,13 @@ defineProps<{
                             :href="show(company.id)"
                             class="text-link hover:underline"
                             >{{ company.name }}</Link
+                        >
+                    </td>
+                    <td v-if="isSuperAdmin">
+                        <Link
+                            :href="showDistributor(company.distributor.id)"
+                            class="text-link hover:underline"
+                            >{{ company.distributor.name }}</Link
                         >
                     </td>
                     <td>{{ company.email }}</td>

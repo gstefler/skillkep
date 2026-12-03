@@ -5,6 +5,7 @@ use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DistributorController;
 use App\Http\Controllers\LearnerController;
 use App\Http\Controllers\Manage;
 use App\Http\Controllers\MaterialController;
@@ -36,7 +37,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('attempts/{attempt}/finish', [AttemptController::class, 'finish'])->name('attempts.finish');
     Route::get('attempts/{attempt}/results', [AttemptController::class, 'results'])->name('attempts.results');
 
-    // Admin and superadmin: learners of their company (all companies for a superadmin).
+    // Every admin: the learners and courses within their reach (ADR-0008):
+    // own company, own distributor's companies, or everything.
     Route::middleware('admin')->group(function () {
         Route::resource('learners', LearnerController::class)
             ->parameters(['learners' => 'user'])
@@ -44,7 +46,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('users/{user}/password-reset', [PasswordResetController::class, 'store'])
             ->name('users.password-reset');
 
-        // Courses: admins see the ones available to their company and enrol its learners.
+        // Courses: admins see the ones within their reach and enrol learners.
         Route::prefix('manage')->name('manage.')->group(function () {
             Route::get('courses', [Manage\CourseController::class, 'index'])->name('courses.index');
             Route::get('courses/{course}', [Manage\CourseController::class, 'show'])
@@ -59,12 +61,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
-    // Superadmin only: companies and company admins.
-    Route::middleware('superadmin')->group(function () {
+    // Superadmins and distributor admins: companies (a distributor admin
+    // only the own ones), their admins, and passing courses on to them.
+    Route::middleware('companies.manage')->group(function () {
         Route::resource('companies', CompanyController::class);
         Route::resource('admins', AdminUserController::class)
             ->parameters(['admins' => 'user'])
             ->only(['index', 'create', 'store', 'destroy']);
+        Route::put('manage/courses/{course}/companies', [Manage\CourseAccessController::class, 'companies'])
+            ->name('manage.courses.companies.update');
+    });
+
+    // Superadmin only: distributors, course upload and course administration.
+    Route::middleware('superadmin')->group(function () {
+        Route::resource('distributors', DistributorController::class);
 
         Route::prefix('manage')->name('manage.')->group(function () {
             // Resumable chunked ZIP upload (JSON endpoints used by the upload page).
@@ -82,8 +92,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('courses/{course}/publish', [Manage\CourseController::class, 'publish'])->name('courses.publish');
             Route::patch('courses/{course}/sequential-modules', [Manage\CourseController::class, 'sequentialModules'])
                 ->name('courses.sequential-modules');
-            Route::put('courses/{course}/companies', [Manage\CourseAccessController::class, 'companies'])
-                ->name('courses.companies.update');
+            Route::put('courses/{course}/distributors', [Manage\CourseAccessController::class, 'distributors'])
+                ->name('courses.distributors.update');
             Route::post('materials/{material}/transcode', [Manage\MaterialController::class, 'transcode'])
                 ->name('materials.transcode');
         });

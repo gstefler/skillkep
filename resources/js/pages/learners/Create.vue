@@ -19,7 +19,8 @@ defineOptions({
     },
 });
 
-// A superadmin picks the company; an admin's learners always join their own.
+// Superadmins and distributor admins pick one of their companies; a company
+// admin's learners always join the own company.
 defineProps<{
     companies: { id: number; name: string }[];
     ownCompany: string | null;

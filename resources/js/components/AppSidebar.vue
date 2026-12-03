@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import {
     BookOpen,
     Building2,
     GraduationCap,
     LayoutDashboard,
+    Network,
     ShieldCheck,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -20,21 +21,24 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
 import { index as admins } from '@/routes/admins';
 import { index as companies } from '@/routes/companies';
 import { index as courses } from '@/routes/courses';
+import { index as distributors } from '@/routes/distributors';
 import { index as learners } from '@/routes/learners';
 import { index as manageCourses } from '@/routes/manage/courses';
 import type { NavGroup } from '@/types';
 
-// Navigation depends on the role: learners only see their course list,
-// admins manage the learners of their company, superadmins also manage
-// companies and admins. A group with a label renders an overline heading.
-const user = computed(() => usePage().props.auth.user);
+// Navigation depends on the role (ADR-0008): learners only see their course
+// list; company admins manage their company's learners and courses;
+// distributor admins also manage their companies and admins; superadmins
+// also manage distributors. A group with a label renders an overline heading.
+const { isLearner, isSuperAdmin, canManageCompanies } = useRole();
 
 const navGroups = computed<NavGroup[]>(() => {
-    if (user.value.role === 'learner') {
+    if (isLearner.value) {
         return [
             {
                 items: [
@@ -58,18 +62,28 @@ const navGroups = computed<NavGroup[]>(() => {
 
     const manage: NavGroup = {
         label: 'Szervezet',
-        items: [
-            { title: 'Képzések', href: manageCourses(), icon: BookOpen },
-            { title: 'Tanulók', href: learners(), icon: GraduationCap },
-        ],
+        items: [],
     };
 
-    if (user.value.role === 'superadmin') {
-        manage.items.unshift(
+    if (isSuperAdmin.value) {
+        manage.items.push({
+            title: 'Disztribútorok',
+            href: distributors(),
+            icon: Network,
+        });
+    }
+
+    if (canManageCompanies.value) {
+        manage.items.push(
             { title: 'Cégek', href: companies(), icon: Building2 },
             { title: 'Adminisztrátorok', href: admins(), icon: ShieldCheck },
         );
     }
+
+    manage.items.push(
+        { title: 'Képzések', href: manageCourses(), icon: BookOpen },
+        { title: 'Tanulók', href: learners(), icon: GraduationCap },
+    );
 
     groups.push(manage);
 

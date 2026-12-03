@@ -11,7 +11,7 @@ A corporate learning portal (LMS) for Hungarian companies, with separate views f
 - **Backend:** Laravel 13 (PHP ^8.3; 8.5 locally), Fortify (only login + password reset are enabled), Inertia v3, Wayfinder (typed routes generated into `resources/js/{routes,actions,wayfinder}`, gitignored).
 - **Frontend:** Vue 3 + TypeScript, shadcn-vue (reka-ui) in `resources/js/components/ui`, Tailwind CSS v4, `@lucide/vue` icons, vue-sonner toasts.
 - **Build:** Vite through vite-plus (`vp`). Fonts are self-hosted by the laravel-vite-plugin `bunny()` fonts helper, configured in `vite.config.ts`.
-- **Local dev runs in Laravel Sail** (Docker): PostgreSQL, Redis (sessions, cache), Mailpit (mail UI on :8025) and pgweb (web PostgreSQL client on http://localhost:8081, bound to localhost only, auto-connected to the app DB; port via `FORWARD_PGWEB_PORT`). See the Tooling rules: every command runs through Sail. `node_modules` is installed inside Sail (Linux bindings), so run `sail bun install` rather than a host install.
+- **Local dev runs in Laravel Sail** (Docker): PostgreSQL, Redis (sessions, cache, queues), Horizon (queue workers) and the scheduler, Mailpit (mail UI on :8025) and pgweb (web PostgreSQL client on http://localhost:8081, bound to localhost only, auto-connected to the app DB; port via `FORWARD_PGWEB_PORT`). See the Tooling rules: every command runs through Sail. `node_modules` is installed inside Sail (Linux bindings), so run `sail bun install` rather than a host install.
 - This started from the Laravel Vue starter kit. Its optional features were stripped with `laravel/chisel`: **registration, email verification, password confirmation, two-factor auth and passkeys are removed** (pages, components, routes, migrations, tests; see ADR-0002). Do not reintroduce them unless asked. The `verified` route middleware is harmless (User does not implement `MustVerifyEmail`).
 
 ## Tooling rules
@@ -25,7 +25,7 @@ A corporate learning portal (LMS) for Hungarian companies, with separate views f
 - `sail bun run types:check`: vue-tsc.
 - `sail artisan test`: PHPUnit feature tests (tests guarded by a disabled Fortify feature are skipped, which is expected). `sail composer test` also runs Pint and PHPStan.
 - `sail composer ci:check`: everything above.
-- Seeded accounts after `sail artisan db:seed` (all with password `password`, local only): `superadmin@example.com` (superadmin), `admin@example.com` (admin of Nagy és Társa Kft.), `test@example.com` (learner of the same company).
+- Seeded accounts after `sail artisan db:seed` (all with password `password`, local only): `superadmin@example.com` (superadmin), `distributor@example.com` (distributor admin of Tudásháló Partner Kft.), `distributor2@example.com` (distributor admin of Alföldi Képzési Partner Kft.), `admin@example.com` (company admin of Nagy és Társa Kft., a Tudásháló company), `test@example.com` (learner of the same company).
 - Superadmins are created with `sail artisan user:create-superadmin` (prompts, or `--name= --email=`); the generated password is printed once and emailed.
 - Run `sail bun run check`, `sail bun run types:check` and `sail artisan test` before you commit.
 
@@ -45,7 +45,8 @@ resources/js/
   layouts/               AppLayout → app/AppSidebarLayout (shell); AuthLayout → auth/AuthSimpleLayout; settings/Layout
   components/            App components (AppSidebar, NavMain, PageHeader, StatCard, ProgressBar, EmptyState…)
   components/ui/         shadcn-vue components, already restyled to the design system (see below)
-  pages/                 Inertia pages (Dashboard, auth/Login|ForgotPassword|ResetPassword, settings/Profile|Security|Appearance)
+  composables/useRole.ts Role checks for the UI (the server enforces the rules)
+  pages/                 Inertia pages (Dashboard, auth/*, settings/*, distributors/*, companies/*, admins/*, learners/*, courses/*, manage/courses/*)
 routes/web.php           "/" redirects to /dashboard; the auth middleware sends guests to /login
 routes/settings.php      Profile, security, appearance
 ```
@@ -77,16 +78,21 @@ routes/settings.php      Profile, security, appearance
 
 ## Current state (2026-11)
 
-- Done: the design-system theme, app shell (brand cell, topbar with breadcrumbs, role-dependent sidebar `NavGroup`s in `AppSidebar.vue`), the guest/auth layout, Hungarian auth pages and shell, user/company management, and courses (below).
-- **Roles** (`App\Enums\UserRole`, `users.role`): `learner` sees only their courses (`/courses`; `/dashboard` redirects there). `admin` belongs to one company and manages (create, view, reset password, delete) only that company's learners. `superadmin` manages companies, admins and all learners; there is no UI to create a superadmin. Access: `admin` / `superadmin` route middleware plus `UserPolicy::manage` and `User::manageableLearnersFor`.
-- Flow: superadmin creates a company, adds learners and admins to it (company page), later assigns courses. A new account gets a generated password: shown once in `GeneratedPasswordBanner` (Inertia flash `generatedPassword`) and emailed by `UserProvisioningService`. Companies with users cannot be deleted.
-- Shared UI for these screens: `DataTable`, `PaginationLinks`, `ConfirmAction`, `NativeSelect`, `CompanyForm`. Wayfinder must be generated with `--with-form` (`sail artisan wayfinder:generate --with-form`; the Vite plugin does it in dev).
+- Done: the design-system theme, app shell (brand cell, topbar with breadcrumbs, role-dependent sidebar `NavGroup`s in `AppSidebar.vue`), the guest/auth layout, Hungarian auth pages and shell, distributor/company/user management, and courses (below).
+- **Organisations and roles** (ADR-0008; `App\Enums\UserRole`, `users.role`): `Distributor` → `Company` (every company has exactly one `distributor_id`) → users.
+    - `superadmin`: everything; manages distributors. No UI creates a superadmin.
+    - `distributor_admin` (`users.distributor_id`): only the own distributor's companies, their company admins and learners, and fellow distributor admins. Passes catalogue courses on to its companies and enrols learners. Never sees other distributors, and cannot open course content.
+    - `company_admin` (`users.company_id`): only the own company's learners (create, view, reset password, delete) and their enrolments. Does not create admins.
+    - `learner` (`users.company_id`): sees only their courses (`/courses`; `/dashboard` redirects there).
+    - Access: route middleware `admin` (any admin), `companies.manage` (superadmin or distributor admin), `superadmin`; `CompanyPolicy::manage`, `UserPolicy::manage`, `CoursePolicy`; scopes `Company::manageableBy`, `User::manageableLearnersFor`, `User::visibleAdminsFor`, `Course::manageableBy`, `Course::assignableCompaniesFor`. Always list through these scopes.
+- Flow: superadmin creates a distributor and its admin (distributor page); the distributor admin (or the superadmin) creates companies, their admins and learners. A new account gets a generated password: shown once in `GeneratedPasswordBanner` (Inertia flash `generatedPassword`) and emailed by `UserProvisioningService`. Distributors with companies or admins, and companies with users, cannot be deleted.
+- Shared UI for these screens: `DataTable`, `PaginationLinks`, `ConfirmAction`, `NativeSelect`, `OrganisationForm` (company and distributor form). Wayfinder must be generated with `--with-form` (`sail artisan wayfinder:generate --with-form`; the Vite plugin does it in dev).
 - **Courses** (ported from `learning_platform`): `Course` → `Module` (ordered, optional `prerequisite_module_id`) → `Material` (PDF or video) + one `Test` → `Question` (`true_false`, `write`, `select_one`, `select_multiple`, `pair`) → `QuestionOption`; learners' `Attempt`/`AttemptAnswer`, scored by `GradingService`; locks and progress in `CourseProgress`.
-    - Access (ADR-0007): superadmin makes a course available to companies (`company_course`); learners are still enrolled one by one (`course_user`, pivot model `Enrollment`) by a superadmin or their company admin. `CoursePolicy` (`view` / `manage` / `administer`), `Course::manageableBy`, `Course::enrollableLearnersFor`.
+    - Access (ADR-0007, ADR-0008): superadmin puts a course in distributors' catalogues (`course_distributor`); the superadmin or the distributor admin makes it available to that distributor's companies (`company_course`); learners are still enrolled one by one (`course_user`, pivot model `Enrollment`) by an admin who manages them. `CourseAccessService` keeps catalogue ⊇ availability ⊇ enrolment when something is taken away. `CoursePolicy` (`view` / `manage` / `assignCompanies` / `administer`), `Course::manageableBy`, `Course::assignableCompaniesFor`, `Course::enrollableLearnersFor`.
     - Management UI under `/manage/courses` (`Manage\*` controllers, `pages/manage/courses`); learner UI under `/courses/{slug}` (`pages/courses`, `pages/attempts`).
     - Upload: superadmin only, ZIP only, resumable chunked upload (`CourseUpload`, `Manage\CourseUploadController`, client in `composables/useChunkedUpload.ts`: pause/resume, progress, speed, ETA). `ProcessCourseUpload` (queue `imports`) extracts and imports via `CourseImportService`; `course-uploads:prune` runs daily.
     - Video (ADR-0004): `TranscodeVideo` (queue `video`) makes AES-128 HLS with ffmpeg. Key + playlist on the private `local` disk, segments on the `hls` disk (`storage/app/hls`, linked to `public/hls` by `sail artisan storage:link`, URL `HLS_URL`, default `/hls`). `MaterialController` serves the PDF, playlist and key after the access check; `HlsVideo.vue` plays it with hls.js.
-    - Jobs are pushed on the default connection's `imports` / `video` lists; the Horizon supervisors of the same names consume them. Locally: `sail artisan queue:work redis --queue=imports,video` (or Horizon).
+    - Jobs are pushed on the default connection's `imports` / `video` lists; the Horizon supervisors of the same names consume them. Locally the `horizon` container (started by `sail up`) runs all three supervisors and the `scheduler` container runs `schedule:work`; after changing job code run `sail artisan horizon:terminate` (Docker restarts it). A plain `sail artisan queue:work` only listens on `default`, so it never picks up imports or videos.
 - **Not done yet:**
     - The settings pages (Profile, Security = password change, Appearance) are still in English.
     - Certificates, deadlines and course editing beyond title/description (modules and materials come only from the ZIP).
@@ -103,6 +109,7 @@ Decisions are recorded as ADRs in `docs/adr/` (index in `docs/adr/README.md`). R
 - **0005 Company login methods (proposed):** per company M365, Google Workspace or email + password, with an email allowlist; verify `tid`/`hd` and bind `oid`/`sub`, never trust the email claim alone.
 - **0006 Company subdomains (proposed):** `cegem.skillkep.eu` shows that company's login and branding; single DB, wildcard DNS/TLS, one central OAuth callback.
 - **0007 Course access (accepted):** a course is made available to companies, and learners are always enrolled one by one, only for courses their company has.
+- **0008 Distributors (accepted):** four roles (superadmin, distributor admin, company admin, learner); every company belongs to one distributor; courses reach companies only through the distributor's catalogue; distributors have no learners and no access to course content.
 
 ## Production
 

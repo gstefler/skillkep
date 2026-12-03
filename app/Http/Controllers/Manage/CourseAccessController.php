@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\FlashesGeneratedPassword;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\User;
+use App\Services\CourseAccessService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,37 +14,61 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Course access (ADR-0007): which companies a course is available to, and
- * which of their learners are enrolled. Availability never enrols anyone.
+ * Course access (ADR-0007, ADR-0008): which distributors have a course in
+ * their catalogue, which of their companies it is available to, and which of
+ * those companies' learners are enrolled. Availability never enrols anyone.
  */
 class CourseAccessController extends Controller
 {
     use FlashesGeneratedPassword;
 
     /**
-     * Set the companies the course is available to (superadmin). Learners of
-     * a company that loses the course lose their enrolment too.
+     * Set the distributors that have the course in their catalogue
+     * (superadmin). Companies of a distributor that loses the course lose it
+     * too, together with their learners' enrolments.
      */
-    public function companies(Request $request, Course $course): RedirectResponse
+    public function distributors(Request $request, Course $course, CourseAccessService $access): RedirectResponse
     {
         Gate::authorize('administer', $course);
 
+        $distributorIds = array_map('intval', $request->validate([
+            'distributor_ids' => ['present', 'array'],
+            'distributor_ids.*' => ['integer', 'distinct', 'exists:distributors,id'],
+        ])['distributor_ids']);
+
+        $removed = $access->syncDistributors($course, $distributorIds);
+
+        $this->flashToast($removed > 0
+            ? "A disztribútorok frissültek. {$removed} tanuló hozzáférése megszűnt."
+            : 'A disztribútorok frissültek.');
+
+        return back();
+    }
+
+    /**
+     * Set the companies the course is available to, within the actor's reach:
+     * companies of the distributors that have the course (a distributor
+     * admin: the own companies only). Learners of a company that loses the
+     * course lose their enrolment too.
+     */
+    public function companies(Request $request, Course $course, CourseAccessService $access): RedirectResponse
+    {
+        Gate::authorize('assignCompanies', $course);
+
         $companyIds = array_map('intval', $request->validate([
             'company_ids' => ['present', 'array'],
-            'company_ids.*' => ['integer', 'distinct', 'exists:companies,id'],
+            'company_ids.*' => ['integer', 'distinct'],
         ])['company_ids']);
 
-        $removed = DB::transaction(function () use ($course, $companyIds): int {
-            $detached = $course->companies()->sync($companyIds)['detached'];
+        $reachableIds = $course->assignableCompaniesFor($request->user())->pluck('id')->map(intval(...))->all();
 
-            if ($detached === []) {
-                return 0;
-            }
+        if (array_diff($companyIds, $reachableIds) !== []) {
+            throw ValidationException::withMessages([
+                'company_ids' => 'Csak olyan cég kaphatja meg a kurzust, amelynek a disztribútora kínálatában szerepel.',
+            ]);
+        }
 
-            $orphanedLearnerIds = $course->learners()->whereIn('users.company_id', $detached)->pluck('users.id');
-
-            return $course->learners()->detach($orphanedLearnerIds);
-        });
+        $removed = $access->syncCompanies($course, $companyIds, $reachableIds);
 
         $this->flashToast($removed > 0
             ? "A cégek frissültek. {$removed} tanuló hozzáférése megszűnt."
@@ -54,7 +79,7 @@ class CourseAccessController extends Controller
 
     /**
      * Enrol exactly the given learners, within the actor's reach: the learners
-     * of the companies the course is available to (an admin: own company only).
+     * of the companies the course is available to that the actor manages.
      * Learners outside that reach are left as they are.
      */
     public function learners(Request $request, Course $course): RedirectResponse

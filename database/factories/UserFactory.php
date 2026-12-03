@@ -3,6 +3,8 @@
 namespace Database\Factories;
 
 use App\Enums\UserRole;
+use App\Models\Company;
+use App\Models\Distributor;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -35,9 +37,29 @@ class UserFactory extends Factory
         ];
     }
 
-    public function admin(): static
+    /** A learner of the given company (a new one by default). */
+    public function learner(Company|int|null $company = null): static
     {
-        return $this->state(fn (array $attributes) => ['role' => UserRole::Admin]);
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Learner,
+            'company_id' => $company ?? Company::factory(),
+        ]);
+    }
+
+    public function companyAdmin(Company|int|null $company = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::CompanyAdmin,
+            'company_id' => $company ?? Company::factory(),
+        ]);
+    }
+
+    public function distributorAdmin(Distributor|int|null $distributor = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::DistributorAdmin,
+            'distributor_id' => $distributor ?? Distributor::factory(),
+        ]);
     }
 
     public function superAdmin(): static

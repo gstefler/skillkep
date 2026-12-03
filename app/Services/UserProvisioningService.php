@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\Company;
+use App\Models\Distributor;
 use App\Models\User;
 use App\Notifications\WelcomeWithPasswordNotification;
 use Illuminate\Support\Str;
@@ -21,6 +22,7 @@ class UserProvisioningService
         UserRole $role,
         ?Company $company = null,
         ?User $creator = null,
+        ?Distributor $distributor = null,
     ): array {
         $password = Str::password(16, symbols: false);
 
@@ -29,6 +31,7 @@ class UserProvisioningService
             'email' => $email,
             'password' => $password,
             'role' => $role,
+            'distributor_id' => $distributor?->id,
             'company_id' => $company?->id,
             'created_by_user_id' => $creator?->id,
         ]);

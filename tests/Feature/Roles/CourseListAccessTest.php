@@ -36,7 +36,7 @@ class CourseListAccessTest extends TestCase
 
     public function test_admins_see_the_dashboard(): void
     {
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->companyAdmin()->create())
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Dashboard'));
