@@ -5,26 +5,38 @@ namespace App\Models;
 use App\Enums\UserRole;
 use Database\Factories\CompanyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
+ * A customer company. It always belongs to one distributor (ADR-0008).
+ *
  * @property int $id
+ * @property int $distributor_id
  * @property string $name
  * @property string $email
  * @property string|null $vat_id
  * @property string|null $phone
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Distributor $distributor
  */
-#[Fillable(['name', 'email', 'vat_id', 'phone'])]
+#[Fillable(['distributor_id', 'name', 'email', 'vat_id', 'phone'])]
 class Company extends Model
 {
     /** @use HasFactory<CompanyFactory> */
     use HasFactory;
+
+    /** @return BelongsTo<Distributor, $this> */
+    public function distributor(): BelongsTo
+    {
+        return $this->belongsTo(Distributor::class);
+    }
 
     /** @return HasMany<User, $this> */
     public function users(): HasMany
@@ -41,7 +53,7 @@ class Company extends Model
     /** @return HasMany<User, $this> */
     public function admins(): HasMany
     {
-        return $this->hasMany(User::class)->where('role', UserRole::Admin);
+        return $this->hasMany(User::class)->where('role', UserRole::CompanyAdmin);
     }
 
     /**
@@ -52,5 +64,26 @@ class Company extends Model
     public function courses(): BelongsToMany
     {
         return $this->belongsToMany(Course::class)->withTimestamps();
+    }
+
+    /**
+     * Companies the given user may manage: all for a superadmin, the own
+     * distributor's companies for a distributor admin, none for anyone else.
+     *
+     * @param  Builder<Company>  $query
+     */
+    public function scopeManageableBy(Builder $query, User $actor): void
+    {
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        if ($actor->isDistributorAdmin() && $actor->distributor_id !== null) {
+            $query->where('distributor_id', $actor->distributor_id);
+
+            return;
+        }
+
+        $query->whereRaw('1 = 0');
     }
 }

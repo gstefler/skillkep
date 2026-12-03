@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { Search, UserPlus, Users } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
 import DataTable from '@/components/DataTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
 import { Button } from '@/components/ui/button';
+import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
 import { create, destroy, index, show } from '@/routes/learners';
 import { passwordReset } from '@/routes/users';
@@ -41,9 +42,8 @@ const props = defineProps<{
     filters: { q: string };
 }>();
 
-const showCompany = computed(
-    () => usePage().props.auth.user.role === 'superadmin',
-);
+// Company admins only see their own company's learners.
+const { isSuperAdmin, canManageCompanies: showCompany } = useRole();
 
 const query = ref(props.filters.q);
 const search = useDebounceFn(() => {
@@ -61,9 +61,11 @@ const search = useDebounceFn(() => {
     <PageHeader
         title="Tanulók"
         :description="
-            showCompany
+            isSuperAdmin
                 ? 'Az összes cég tanulója.'
-                : 'A cége tanulói. Az új tanuló automatikusan a céghez kerül.'
+                : showCompany
+                  ? 'A cégei tanulói.'
+                  : 'A cége tanulói. Az új tanuló automatikusan a céghez kerül.'
         "
         :meta="`${learners.total} tanuló`"
     >

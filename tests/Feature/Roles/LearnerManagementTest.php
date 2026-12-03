@@ -15,7 +15,7 @@ class LearnerManagementTest extends TestCase
     {
         $own = Company::factory()->create();
         $other = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $own->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $own->id]);
 
         // The company_id sent by an admin is ignored.
         $this->actingAs($admin)->post(route('learners.store'), [
@@ -52,7 +52,7 @@ class LearnerManagementTest extends TestCase
     public function test_admin_only_sees_learners_of_their_company(): void
     {
         $own = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $own->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $own->id]);
         User::factory()->count(2)->create(['company_id' => $own->id]);
         User::factory()->count(3)->create(['company_id' => Company::factory()]);
 
@@ -66,7 +66,7 @@ class LearnerManagementTest extends TestCase
 
     public function test_admin_cannot_open_reset_or_delete_a_learner_of_another_company(): void
     {
-        $admin = User::factory()->admin()->create(['company_id' => Company::factory()]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => Company::factory()]);
         $foreign = User::factory()->create(['company_id' => Company::factory()]);
 
         $this->actingAs($admin)->get(route('learners.show', $foreign))->assertForbidden();
@@ -78,8 +78,8 @@ class LearnerManagementTest extends TestCase
     public function test_admin_cannot_reset_the_password_of_another_admin(): void
     {
         $company = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
-        $colleague = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
+        $colleague = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
 
         $this->actingAs($admin)->post(route('users.password-reset', $colleague))->assertForbidden();
     }
@@ -87,7 +87,7 @@ class LearnerManagementTest extends TestCase
     public function test_admin_resets_and_deletes_own_company_learner(): void
     {
         $company = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         $learner = User::factory()->create(['company_id' => $company->id]);
         $oldHash = $learner->password;
 
@@ -102,7 +102,7 @@ class LearnerManagementTest extends TestCase
     public function test_learner_search_filters_by_name_and_email(): void
     {
         $company = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         User::factory()->create(['company_id' => $company->id, 'name' => 'Tóth Anna']);
         User::factory()->create(['company_id' => $company->id, 'name' => 'Kiss Éva']);
 
@@ -113,7 +113,7 @@ class LearnerManagementTest extends TestCase
     public function test_duplicate_email_is_rejected(): void
     {
         $company = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         User::factory()->create(['email' => 'taken@example.com']);
 
         $this->actingAs($admin)->post(route('learners.store'), ['name' => 'A B', 'email' => 'taken@example.com'])

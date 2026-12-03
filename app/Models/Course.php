@@ -57,6 +57,17 @@ class Course extends Model
     }
 
     /**
+     * Distributors that have the course in their catalogue (ADR-0008). They
+     * may make it available to their own companies.
+     *
+     * @return BelongsToMany<Distributor, $this>
+     */
+    public function distributors(): BelongsToMany
+    {
+        return $this->belongsToMany(Distributor::class)->withTimestamps();
+    }
+
+    /**
      * Companies the course is available to. Being available does not enrol anyone.
      *
      * @return BelongsToMany<Company, $this>
@@ -86,8 +97,9 @@ class Course extends Model
     }
 
     /**
-     * Courses the given user may manage: all for a superadmin, the ones
-     * available to the own company for an admin, none for a learner.
+     * Courses the given user may manage: all for a superadmin, the own
+     * catalogue for a distributor admin, the ones available to the own
+     * company for a company admin, none for a learner.
      *
      * @param  Builder<Course>  $query
      */
@@ -97,7 +109,13 @@ class Course extends Model
             return;
         }
 
-        if ($actor->isAdmin() && $actor->company_id !== null) {
+        if ($actor->isDistributorAdmin() && $actor->distributor_id !== null) {
+            $query->whereHas('distributors', fn (Builder $q) => $q->whereKey($actor->distributor_id));
+
+            return;
+        }
+
+        if ($actor->isCompanyAdmin() && $actor->company_id !== null) {
             $query->whereHas('companies', fn (Builder $q) => $q->whereKey($actor->company_id));
 
             return;
@@ -107,8 +125,22 @@ class Course extends Model
     }
 
     /**
+     * Companies the actor may make the course available to: companies of the
+     * distributors that have it in their catalogue, narrowed to the own
+     * distributor's companies for a distributor admin.
+     *
+     * @return Builder<Company>
+     */
+    public function assignableCompaniesFor(User $actor): Builder
+    {
+        return Company::query()
+            ->manageableBy($actor)
+            ->whereIn('distributor_id', $this->distributors()->select('distributors.id'));
+    }
+
+    /**
      * Learners who may be enrolled: learners of the companies the course is
-     * available to, narrowed to the actor's own company for an admin.
+     * available to, narrowed to the ones the actor manages.
      *
      * @return Builder<User>
      */
@@ -123,6 +155,11 @@ class Course extends Model
     public function isAvailableTo(?int $companyId): bool
     {
         return $companyId !== null && $this->companies()->whereKey($companyId)->exists();
+    }
+
+    public function isInCatalogueOf(?int $distributorId): bool
+    {
+        return $distributorId !== null && $this->distributors()->whereKey($distributorId)->exists();
     }
 
     /** Remove the stored PDFs, source videos, keys and HLS output. */

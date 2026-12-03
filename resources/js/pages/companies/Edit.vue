@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import CompanyForm from '@/components/CompanyForm.vue';
+import OrganisationForm from '@/components/OrganisationForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { dashboard } from '@/routes';
 import { edit, index, show, update } from '@/routes/companies';
@@ -8,11 +8,13 @@ import { edit, index, show, update } from '@/routes/companies';
 const props = defineProps<{
     company: {
         id: number;
+        distributor_id: number;
         name: string;
         email: string;
         vat_id: string | null;
         phone: string | null;
     };
+    distributors: { id: number; name: string }[];
 }>();
 
 setLayoutProps({
@@ -30,9 +32,10 @@ setLayoutProps({
 
     <PageHeader :title="`${company.name} szerkesztése`" />
 
-    <CompanyForm
+    <OrganisationForm
         :form="update.form(company.id)"
-        :company="company"
+        :organisation="company"
+        :distributors="distributors"
         submit-label="Módosítások mentése"
         :cancel-href="show(company.id).url"
     />

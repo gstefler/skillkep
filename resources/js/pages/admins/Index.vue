@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { ShieldCheck, UserPlus } from '@lucide/vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
 import DataTable from '@/components/DataTable.vue';
@@ -8,9 +8,12 @@ import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
 import { create, destroy, index } from '@/routes/admins';
 import { show as showCompany } from '@/routes/companies';
+import { show as showDistributor } from '@/routes/distributors';
+import type { UserRole } from '@/types';
 import { passwordReset } from '@/routes/users';
 
 defineOptions({
@@ -26,9 +29,11 @@ type Admin = {
     id: number;
     name: string;
     email: string;
-    role: { value: 'admin' | 'superadmin'; label: string };
+    role: { value: Exclude<UserRole, 'learner'>; label: string };
     company: { id: number; name: string } | null;
+    distributor: { id: number; name: string } | null;
     created_at: string;
+    can_manage: boolean;
 };
 
 defineProps<{
@@ -41,7 +46,13 @@ defineProps<{
     };
 }>();
 
-const currentUserId = usePage().props.auth.user.id;
+const { isSuperAdmin } = useRole();
+
+const roleBadge = {
+    superadmin: 'default',
+    distributor_admin: 'info',
+    company_admin: 'secondary',
+} as const;
 </script>
 
 <template>
@@ -49,7 +60,11 @@ const currentUserId = usePage().props.auth.user.id;
 
     <PageHeader
         title="Adminisztrátorok"
-        description="A cégek adminisztrátorai kezelik a saját cégük tanulóit. Szuperadminisztrátort csak a parancssorból lehet létrehozni."
+        :description="
+            isSuperAdmin
+                ? 'A disztribútorok adminisztrátorai a saját cégeiket, a cégadminisztrátorok a saját cégük tanulóit kezelik. Szuperadminisztrátort csak a parancssorból lehet létrehozni.'
+                : 'A disztribútora és a cégei adminisztrátorai. A cégadminisztrátor a saját cége tanulóit kezeli.'
+        "
         :meta="`${admins.total} fiók`"
     >
         <template #actions>
@@ -66,7 +81,11 @@ const currentUserId = usePage().props.auth.user.id;
         :icon="ShieldCheck"
         title="Még nincs adminisztrátor"
         description="Vegyen fel egy cégadminisztrátort, aki a cége tanulóit kezeli."
-    />
+    >
+        <Button as-child>
+            <Link :href="create()">Adminisztrátor felvétele</Link>
+        </Button>
+    </EmptyState>
 
     <div v-else class="grid gap-2">
         <DataTable>
@@ -75,7 +94,7 @@ const currentUserId = usePage().props.auth.user.id;
                     <th>Név</th>
                     <th>E-mail-cím</th>
                     <th>Szerepkör</th>
-                    <th>Cég</th>
+                    <th>Szervezet</th>
                     <th>Felvéve</th>
                     <th><span class="sr-only">Műveletek</span></th>
                 </tr>
@@ -85,14 +104,9 @@ const currentUserId = usePage().props.auth.user.id;
                     <td class="font-medium">{{ admin.name }}</td>
                     <td>{{ admin.email }}</td>
                     <td>
-                        <Badge
-                            :variant="
-                                admin.role.value === 'superadmin'
-                                    ? 'default'
-                                    : 'secondary'
-                            "
-                            >{{ admin.role.label }}</Badge
-                        >
+                        <Badge :variant="roleBadge[admin.role.value]">{{
+                            admin.role.label
+                        }}</Badge>
                     </td>
                     <td>
                         <Link
@@ -101,15 +115,20 @@ const currentUserId = usePage().props.auth.user.id;
                             class="text-link hover:underline"
                             >{{ admin.company.name }}</Link
                         >
-                        <template v-else>–</template>
+                        <Link
+                            v-else-if="admin.distributor && isSuperAdmin"
+                            :href="showDistributor(admin.distributor.id)"
+                            class="text-link hover:underline"
+                            >{{ admin.distributor.name }}</Link
+                        >
+                        <template v-else>{{
+                            admin.distributor?.name ?? '–'
+                        }}</template>
                     </td>
                     <td class="tabular-nums">{{ admin.created_at }}</td>
                     <td>
                         <div
-                            v-if="
-                                admin.role.value === 'admin' &&
-                                admin.id !== currentUserId
-                            "
+                            v-if="admin.can_manage"
                             class="flex justify-end gap-1"
                         >
                             <ConfirmAction

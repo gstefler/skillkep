@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureUserIsAdmin
 {
     /**
-     * Only admins and superadmins may pass.
+     * Only admins (company, distributor or super) may pass.
      *
      * @param  Closure(Request): (Response)  $next
      */

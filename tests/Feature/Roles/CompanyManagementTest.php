@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Roles;
 
+use App\Enums\UserRole;
 use App\Models\Company;
+use App\Models\Distributor;
 use App\Models\User;
 use App\Notifications\WelcomeWithPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,27 +17,37 @@ class CompanyManagementTest extends TestCase
 
     public function test_admins_cannot_manage_companies_or_admins(): void
     {
-        $admin = User::factory()->admin()->create(['company_id' => Company::factory()]);
+        $admin = User::factory()->companyAdmin()->create();
 
         $this->actingAs($admin)->get(route('companies.index'))->assertForbidden();
+        $this->actingAs($admin)->get(route('companies.show', $admin->company_id))->assertForbidden();
         $this->actingAs($admin)->post(route('companies.store'), [])->assertForbidden();
         $this->actingAs($admin)->get(route('admins.index'))->assertForbidden();
+        $this->actingAs($admin)->post(route('admins.store'), [])->assertForbidden();
+        $this->actingAs($admin)->get(route('distributors.index'))->assertForbidden();
     }
 
     public function test_superadmin_creates_updates_and_deletes_a_company(): void
     {
         $superAdmin = User::factory()->superAdmin()->create();
+        $distributor = Distributor::factory()->create();
 
         $this->actingAs($superAdmin)->post(route('companies.store'), [
             'name' => 'Nagy Kft.',
             'email' => 'iroda@nagy.example',
             'vat_id' => '12345678-2-41',
+            'distributor_id' => $distributor->id,
         ])->assertRedirect();
 
         $company = Company::query()->where('name', 'Nagy Kft.')->firstOrFail();
+        $this->assertSame($distributor->id, $company->distributor_id);
 
         $this->actingAs($superAdmin)
-            ->put(route('companies.update', $company), ['name' => 'Nagy Zrt.', 'email' => 'iroda@nagy.example'])
+            ->put(route('companies.update', $company), [
+                'name' => 'Nagy Zrt.',
+                'email' => 'iroda@nagy.example',
+                'distributor_id' => $distributor->id,
+            ])
             ->assertRedirect(route('companies.show', $company));
         $this->assertSame('Nagy Zrt.', $company->fresh()->name);
 
@@ -60,7 +72,7 @@ class CompanyManagementTest extends TestCase
     {
         $company = Company::factory()->create();
         User::factory()->count(2)->create(['company_id' => $company->id]);
-        User::factory()->admin()->create(['company_id' => $company->id]);
+        User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         User::factory()->create(['company_id' => Company::factory()]);
 
         $this->actingAs(User::factory()->superAdmin()->create())
@@ -81,20 +93,39 @@ class CompanyManagementTest extends TestCase
             ->post(route('admins.store'), [
                 'name' => 'Szabó Katalin',
                 'email' => 'katalin@nagy.example',
+                'role' => UserRole::CompanyAdmin->value,
                 'company_id' => $company->id,
             ])->assertRedirect(route('admins.index'));
 
         $admin = User::query()->where('email', 'katalin@nagy.example')->firstOrFail();
-        $this->assertTrue($admin->isAdmin());
+        $this->assertTrue($admin->isCompanyAdmin());
+        $this->assertNull($admin->distributor_id);
         $this->assertSame($company->id, $admin->company_id);
         Notification::assertSentTo($admin, WelcomeWithPasswordNotification::class);
     }
 
-    public function test_admin_company_is_required(): void
+    public function test_the_admin_organisation_is_required(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create();
+
+        $this->actingAs($superAdmin)
+            ->post(route('admins.store'), ['name' => 'X Y', 'email' => 'x@y.example', 'role' => UserRole::CompanyAdmin->value])
+            ->assertSessionHasErrors('company_id');
+
+        $this->actingAs($superAdmin)
+            ->post(route('admins.store'), ['name' => 'X Y', 'email' => 'x@y.example', 'role' => UserRole::DistributorAdmin->value])
+            ->assertSessionHasErrors('distributor_id');
+
+        $this->actingAs($superAdmin)
+            ->post(route('admins.store'), ['name' => 'X Y', 'email' => 'x@y.example', 'role' => UserRole::SuperAdmin->value])
+            ->assertSessionHasErrors('role');
+    }
+
+    public function test_a_company_requires_a_distributor(): void
     {
         $this->actingAs(User::factory()->superAdmin()->create())
-            ->post(route('admins.store'), ['name' => 'X Y', 'email' => 'x@y.example'])
-            ->assertSessionHasErrors('company_id');
+            ->post(route('companies.store'), ['name' => 'Nagy Kft.', 'email' => 'iroda@nagy.example'])
+            ->assertSessionHasErrors('distributor_id');
     }
 
     public function test_superadmin_cannot_delete_another_superadmin_through_the_ui(): void

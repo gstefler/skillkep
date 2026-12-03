@@ -287,7 +287,7 @@ class CourseUploadTest extends TestCase
 
     public function test_only_superadmins_can_upload_courses(): void
     {
-        $admin = User::factory()->admin()->create(['company_id' => Company::factory()]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => Company::factory()]);
 
         $this->actingAs($admin)->get(route('manage.courses.uploads.create'))->assertForbidden();
         $this->actingAs($admin)->postJson(route('manage.courses.uploads.store'), [])->assertForbidden();

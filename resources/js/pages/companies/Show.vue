@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { GraduationCap, Pencil, ShieldCheck, UserPlus } from '@lucide/vue';
+import {
+    BookOpen,
+    GraduationCap,
+    Pencil,
+    ShieldCheck,
+    UserPlus,
+} from '@lucide/vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
 import DataTable from '@/components/DataTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
 import {
     create as createAdmin,
     destroy as destroyAdmin,
 } from '@/routes/admins';
 import { edit, index, show } from '@/routes/companies';
+import { show as showDistributor } from '@/routes/distributors';
 import {
     create as createLearner,
     show as showLearner,
 } from '@/routes/learners';
+import { show as showCourse } from '@/routes/manage/courses';
 import { passwordReset } from '@/routes/users';
 
 type Member = {
@@ -32,10 +42,14 @@ const props = defineProps<{
         email: string;
         vat_id: string | null;
         phone: string | null;
+        distributor: { id: number; name: string } | null;
     };
     learners: Member[];
     admins: Member[];
+    courses: { id: number; title: string; is_published: boolean }[];
 }>();
+
+const { isSuperAdmin } = useRole();
 
 setLayoutProps({
     breadcrumbs: [
@@ -64,7 +78,21 @@ setLayoutProps({
         aria-labelledby="company-details"
     >
         <h2 id="company-details" class="mb-4 text-lg font-semibold">Adatok</h2>
-        <dl class="grid gap-4 text-sm sm:grid-cols-3">
+        <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid gap-1">
+                <dt class="text-xs font-medium text-subtle">Disztribútor</dt>
+                <dd>
+                    <Link
+                        v-if="company.distributor && isSuperAdmin"
+                        :href="showDistributor(company.distributor.id)"
+                        class="text-link hover:underline"
+                        >{{ company.distributor.name }}</Link
+                    >
+                    <template v-else>{{
+                        company.distributor?.name ?? '–'
+                    }}</template>
+                </dd>
+            </div>
             <div class="grid gap-1">
                 <dt class="text-xs font-medium text-subtle">Adószám</dt>
                 <dd class="font-mono">{{ company.vat_id ?? '–' }}</dd>
@@ -135,7 +163,7 @@ setLayoutProps({
             </h2>
             <Button variant="outline" as-child>
                 <Link :href="createAdmin({ query: { company: company.id } })"
-                    ><UserPlus /> Adminisztrátor felvétele</Link
+                    ><UserPlus /> Cégadminisztrátor felvétele</Link
                 >
             </Button>
         </div>
@@ -144,7 +172,7 @@ setLayoutProps({
             v-if="admins.length === 0"
             :icon="ShieldCheck"
             title="Ehhez a céghez még nem tartozik adminisztrátor"
-            description="A cég adminisztrátora a cég tanulóit kezeli."
+            description="A cég adminisztrátora a cég tanulóit és kurzus-hozzáféréseit kezeli."
         />
         <DataTable v-else>
             <thead>
@@ -184,6 +212,57 @@ setLayoutProps({
                                 >
                             </ConfirmAction>
                         </div>
+                    </td>
+                </tr>
+            </tbody>
+        </DataTable>
+    </section>
+
+    <section class="grid gap-3" aria-labelledby="company-courses">
+        <div>
+            <h2 id="company-courses" class="text-lg font-semibold">
+                Kurzusok
+                <span class="text-sm font-normal text-subtle tabular-nums"
+                    >({{ courses.length }})</span
+                >
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                A cég számára elérhető kurzusok. A kurzus oldalán adhatja hozzá
+                a céget, és ott jelölheti ki a tanulókat is.
+            </p>
+        </div>
+
+        <EmptyState
+            v-if="courses.length === 0"
+            :icon="BookOpen"
+            title="A céghez még nincs kurzus rendelve"
+            description="Nyisson meg egy kurzust a Képzések között, és jelölje ki ezt a céget."
+        />
+        <DataTable v-else>
+            <thead>
+                <tr>
+                    <th>Kurzus</th>
+                    <th>Állapot</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="course in courses" :key="course.id">
+                    <td class="font-medium">
+                        <Link
+                            :href="showCourse(course.id)"
+                            class="text-link hover:underline"
+                            >{{ course.title }}</Link
+                        >
+                    </td>
+                    <td>
+                        <Badge
+                            :variant="
+                                course.is_published ? 'success' : 'secondary'
+                            "
+                            >{{
+                                course.is_published ? 'Közzétéve' : 'Piszkozat'
+                            }}</Badge
+                        >
                     </td>
                 </tr>
             </tbody>

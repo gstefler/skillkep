@@ -1,4 +1,8 @@
-export type UserRole = 'learner' | 'admin' | 'superadmin';
+export type UserRole =
+    | 'learner'
+    | 'company_admin'
+    | 'distributor_admin'
+    | 'superadmin';
 
 export type GeneratedPassword = {
     name: string;
@@ -11,6 +15,7 @@ export type User = {
     name: string;
     email: string;
     role: UserRole;
+    distributor_id: number | null;
     company_id: number | null;
     avatar?: string;
     email_verified_at: string | null;

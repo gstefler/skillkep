@@ -24,7 +24,7 @@ class HorizonAccessTest extends TestCase
             ->get('/horizon')
             ->assertForbidden();
 
-        $this->actingAs(User::factory()->admin()->create(['company_id' => $company]))
+        $this->actingAs(User::factory()->companyAdmin()->create(['company_id' => $company]))
             ->get('/horizon')
             ->assertForbidden();
     }

@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * ADR-0007: a course is made available to companies, and each learner must
- * still be enrolled one by one.
+ * still be enrolled one by one. Distributor catalogues: DistributorTest.
  */
 class CourseAccessTest extends TestCase
 {
@@ -21,7 +21,7 @@ class CourseAccessTest extends TestCase
     {
         $company = Company::factory()->create();
         $learner = User::factory()->create(['company_id' => $company->id]);
-        $course = Course::factory()->create();
+        $course = Course::factory()->inCatalogueOf($company->distributor)->create();
 
         $this->actingAs(User::factory()->superAdmin()->create())
             ->put(route('manage.courses.companies.update', $course), ['company_ids' => [$company->id]])
@@ -66,7 +66,7 @@ class CourseAccessTest extends TestCase
     {
         $company = Company::factory()->create();
         $other = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         $own = User::factory()->create(['company_id' => $company->id]);
         $foreign = User::factory()->create(['company_id' => $other->id]);
         $course = Course::factory()->create();
@@ -88,7 +88,7 @@ class CourseAccessTest extends TestCase
     {
         $company = Company::factory()->create();
         $other = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         $own = User::factory()->create(['company_id' => $company->id]);
         $foreign = User::factory()->create(['company_id' => $other->id]);
         $course = Course::factory()->create();
@@ -124,8 +124,7 @@ class CourseAccessTest extends TestCase
         $drop = Company::factory()->create();
         $staying = User::factory()->create(['company_id' => $keep->id]);
         $leaving = User::factory()->create(['company_id' => $drop->id]);
-        $course = Course::factory()->create();
-        $course->companies()->attach([$keep->id, $drop->id]);
+        $course = Course::factory()->availableTo($keep)->availableTo($drop)->create();
         $course->learners()->attach([$staying->id, $leaving->id]);
 
         $this->actingAs(User::factory()->superAdmin()->create())
@@ -138,7 +137,7 @@ class CourseAccessTest extends TestCase
     public function test_an_admin_sees_only_the_courses_of_the_own_company_and_cannot_administer_them(): void
     {
         $company = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         $visible = Course::factory()->availableTo($company)->create();
         $hidden = Course::factory()->create();
 
@@ -171,7 +170,7 @@ class CourseAccessTest extends TestCase
     public function test_the_learner_page_grants_and_revokes_access(): void
     {
         $company = Company::factory()->create();
-        $admin = User::factory()->admin()->create(['company_id' => $company->id]);
+        $admin = User::factory()->companyAdmin()->create(['company_id' => $company->id]);
         $learner = User::factory()->create(['company_id' => $company->id]);
         $course = Course::factory()->availableTo($company)->create();
 

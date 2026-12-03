@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserRole;
 use App\Models\Company;
+use App\Models\Distributor;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,10 +26,12 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'stats' => [
                 'learners' => (clone $learners)->count(),
-                'admins' => $user->isSuperAdmin() ? User::query()->where('role', UserRole::Admin)->count() : null,
-                'companies' => $user->isSuperAdmin() ? Company::query()->count() : null,
+                'admins' => $user->canManageCompanies() ? User::query()->visibleAdminsFor($user)->count() : null,
+                'companies' => $user->canManageCompanies() ? Company::query()->manageableBy($user)->count() : null,
+                'distributors' => $user->isSuperAdmin() ? Distributor::query()->count() : null,
             ],
-            'company' => $user->company?->name,
+            // The organisation the admin works for: the own company or distributor.
+            'organisation' => $user->company->name ?? $user->distributor->name ?? null,
             'recentLearners' => $learners->with('company:id,name')->latest()->take(5)->get()
                 ->map(fn (User $learner) => [
                     'id' => $learner->id,

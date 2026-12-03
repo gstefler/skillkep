@@ -1,6 +1,6 @@
 # ADR-0007: Course access – company availability plus explicit enrolment
 
-- Status: Accepted
+- Status: Accepted (extended by ADR-0008: companies can only get courses from their distributor's catalogue)
 - Date: 2026-11-20
 
 ## Context

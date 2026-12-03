@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\FlashesGeneratedPassword;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Course;
+use App\Models\Distributor;
 use App\Models\Material;
 use App\Models\Module;
 use App\Models\User;
@@ -20,8 +21,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Course management. Superadmins see and administer every course; admins see
- * the courses available to their company and enrol its learners.
+ * Course management (ADR-0007, ADR-0008). Superadmins see and administer
+ * every course; distributor admins see their catalogue, pass it on to their
+ * companies and enrol their learners; company admins see the courses
+ * available to their company and enrol its learners.
  */
 class CourseController extends Controller
 {
@@ -33,10 +36,13 @@ class CourseController extends Controller
 
         $courses = Course::query()
             ->manageableBy($actor)
-            ->withCount(['modules', 'companies'])
+            ->withCount(['modules', 'distributors'])
+            ->withCount(['companies' => fn (Builder $query) => $actor->isSuperAdmin()
+                ? $query
+                : $query->whereIn('companies.id', Company::query()->manageableBy($actor)->select('id'))])
             ->withCount(['learners' => fn (Builder $query) => $actor->isSuperAdmin()
                 ? $query
-                : $query->where('users.company_id', $actor->company_id)])
+                : $query->whereIn('users.id', User::query()->manageableLearnersFor($actor)->select('id'))])
             ->latest()
             ->paginate(20)
             ->through(fn (Course $course) => [
@@ -44,6 +50,7 @@ class CourseController extends Controller
                 'title' => $course->title,
                 'is_published' => $course->is_published,
                 'modules_count' => $course->modules_count,
+                'distributors_count' => $course->distributors_count,
                 'companies_count' => $course->companies_count,
                 'learners_count' => $course->learners_count,
                 'created_at' => $course->created_at?->format('Y. m. d.'),
@@ -104,9 +111,12 @@ class CourseController extends Controller
                     'duration_seconds' => $material->duration_seconds,
                 ]),
             ]),
-            'companies' => $actor->isSuperAdmin() ? $this->companyOptions($course) : [],
+            'distributors' => $actor->isSuperAdmin() ? $this->distributorOptions($course) : [],
+            'companies' => $actor->can('assignCompanies', $course) ? $this->companyOptions($course, $actor) : [],
             'learners' => $learners,
-            'canAdminister' => $actor->isSuperAdmin(),
+            'canAdminister' => $actor->can('administer', $course),
+            'canAssignCompanies' => $actor->can('assignCompanies', $course),
+            'canPreview' => $actor->can('view', $course),
         ]);
     }
 
@@ -175,9 +185,36 @@ class CourseController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: int, name: string, learners_count: int, enrolled_count: int, assigned: bool}>
+     * @return Collection<int, array{id: int, name: string, companies_count: int, assigned_companies_count: int, assigned: bool}>
      */
-    private function companyOptions(Course $course): Collection
+    private function distributorOptions(Course $course): Collection
+    {
+        $assignedIds = $course->distributors()->pluck('distributors.id')->all();
+        $assignedCompaniesPerDistributor = $course->companies()
+            ->selectRaw('companies.distributor_id, count(*) as aggregate')
+            ->groupBy('companies.distributor_id')
+            ->pluck('aggregate', 'companies.distributor_id');
+
+        return Distributor::query()
+            ->withCount('companies')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Distributor $distributor) => [
+                'id' => $distributor->id,
+                'name' => $distributor->name,
+                'companies_count' => $distributor->companies_count,
+                'assigned_companies_count' => (int) ($assignedCompaniesPerDistributor[$distributor->id] ?? 0),
+                'assigned' => in_array($distributor->id, $assignedIds, true),
+            ]);
+    }
+
+    /**
+     * Companies the actor may make the course available to, grouped on the
+     * page by distributor.
+     *
+     * @return Collection<int, array{id: int, name: string, distributor: array{id: int, name: string}, learners_count: int, enrolled_count: int, assigned: bool}>
+     */
+    private function companyOptions(Course $course, User $actor): Collection
     {
         $assignedIds = $course->companies()->pluck('companies.id')->all();
         $enrolledPerCompany = $course->learners()
@@ -185,13 +222,15 @@ class CourseController extends Controller
             ->groupBy('users.company_id')
             ->pluck('aggregate', 'users.company_id');
 
-        return Company::query()
+        return $course->assignableCompaniesFor($actor)
+            ->with('distributor:id,name')
             ->withCount(['users as learners_count' => fn (Builder $q) => $q->where('role', UserRole::Learner)])
             ->orderBy('name')
             ->get()
             ->map(fn (Company $company) => [
                 'id' => $company->id,
                 'name' => $company->name,
+                'distributor' => $company->distributor->only(['id', 'name']),
                 'learners_count' => $company->learners_count,
                 'enrolled_count' => (int) ($enrolledPerCompany[$company->id] ?? 0),
                 'assigned' => in_array($company->id, $assignedIds, true),

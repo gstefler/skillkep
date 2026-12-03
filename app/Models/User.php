@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $email
  * @property UserRole $role
+ * @property int|null $distributor_id
  * @property int|null $company_id
  * @property int|null $created_by_user_id
  * @property Carbon|null $email_verified_at
@@ -27,10 +28,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Distributor|null $distributor
  * @property-read Company|null $company
  * @property-read User|null $createdBy
  */
-#[Fillable(['name', 'email', 'password', 'role', 'company_id', 'created_by_user_id'])]
+#[Fillable(['name', 'email', 'password', 'role', 'distributor_id', 'company_id', 'created_by_user_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -56,9 +58,14 @@ class User extends Authenticatable
         return $this->role === UserRole::Learner;
     }
 
-    public function isAdmin(): bool
+    public function isCompanyAdmin(): bool
     {
-        return $this->role === UserRole::Admin;
+        return $this->role === UserRole::CompanyAdmin;
+    }
+
+    public function isDistributorAdmin(): bool
+    {
+        return $this->role === UserRole::DistributorAdmin;
     }
 
     public function isSuperAdmin(): bool
@@ -66,10 +73,22 @@ class User extends Authenticatable
         return $this->role === UserRole::SuperAdmin;
     }
 
-    /** Admins and superadmins may use the administration screens. */
+    /** Every admin role may use the administration screens. */
     public function canAdminister(): bool
     {
-        return $this->isAdmin() || $this->isSuperAdmin();
+        return ! $this->isLearner();
+    }
+
+    /** Superadmins and distributor admins manage companies and their admins. */
+    public function canManageCompanies(): bool
+    {
+        return $this->isSuperAdmin() || $this->isDistributorAdmin();
+    }
+
+    /** @return BelongsTo<Distributor, $this> */
+    public function distributor(): BelongsTo
+    {
+        return $this->belongsTo(Distributor::class);
     }
 
     /** @return BelongsTo<Company, $this> */
@@ -123,8 +142,9 @@ class User extends Authenticatable
     }
 
     /**
-     * Learners the given user may manage: everyone for a superadmin,
-     * the own company's learners for an admin, nobody for a learner.
+     * Learners the given user may manage: everyone for a superadmin, the
+     * learners of the own distributor's companies for a distributor admin,
+     * the own company's learners for a company admin, nobody for a learner.
      *
      * @param  Builder<User>  $query
      */
@@ -136,8 +156,44 @@ class User extends Authenticatable
             return;
         }
 
-        if ($actor->isAdmin() && $actor->company_id !== null) {
+        if ($actor->isDistributorAdmin() && $actor->distributor_id !== null) {
+            $query->whereIn('company_id', Company::query()->select('id')->where('distributor_id', $actor->distributor_id));
+
+            return;
+        }
+
+        if ($actor->isCompanyAdmin() && $actor->company_id !== null) {
             $query->where('company_id', $actor->company_id);
+
+            return;
+        }
+
+        $query->whereRaw('1 = 0');
+    }
+
+    /**
+     * Admin accounts the given user may see on the admin list: every admin
+     * (superadmins included) for a superadmin; for a distributor admin the
+     * own distributor's admins and the admins of its companies.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeVisibleAdminsFor(Builder $query, User $actor): void
+    {
+        $query->where('role', '!=', UserRole::Learner);
+
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        if ($actor->isDistributorAdmin() && $actor->distributor_id !== null) {
+            $query->where(fn (Builder $q) => $q
+                ->where(fn (Builder $q) => $q
+                    ->where('role', UserRole::DistributorAdmin)
+                    ->where('distributor_id', $actor->distributor_id))
+                ->orWhere(fn (Builder $q) => $q
+                    ->where('role', UserRole::CompanyAdmin)
+                    ->whereIn('company_id', Company::query()->select('id')->where('distributor_id', $actor->distributor_id))));
 
             return;
         }

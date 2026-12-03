@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import { Button } from '@/components/ui/button';
+import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/learners';
 
@@ -21,8 +22,10 @@ const props = defineProps<{
         learners: number;
         admins: number | null;
         companies: number | null;
+        distributors: number | null;
     };
-    company: string | null;
+    /** The admin's own company or distributor; none for a superadmin. */
+    organisation: string | null;
     recentLearners: {
         id: number;
         name: string;
@@ -33,20 +36,23 @@ const props = defineProps<{
 }>();
 
 const user = computed(() => usePage().props.auth.user);
-const isSuperAdmin = computed(() => user.value.role === 'superadmin');
+const { isSuperAdmin, isDistributorAdmin } = useRole();
+
+const description = computed(() => {
+    if (isSuperAdmin.value) {
+        return 'Disztribútorok, cégek, adminisztrátorok és tanulók kezelése.';
+    }
+
+    return isDistributorAdmin.value
+        ? `${props.organisation} cégeinek, adminisztrátorainak és tanulóinak kezelése.`
+        : `${props.organisation} tanulóinak kezelése.`;
+});
 </script>
 
 <template>
     <Head title="Irányítópult" />
 
-    <PageHeader
-        :title="`Üdvözöljük, ${user.name}`"
-        :description="
-            company
-                ? `${company} tanulóinak kezelése.`
-                : 'Cégek, adminisztrátorok és tanulók kezelése.'
-        "
-    >
+    <PageHeader :title="`Üdvözöljük, ${user.name}`" :description="description">
         <template #actions>
             <Button as-child>
                 <Link :href="create()"><UserPlus /> Tanuló felvétele</Link>
@@ -54,17 +60,22 @@ const isSuperAdmin = computed(() => user.value.role === 'superadmin');
         </template>
     </PageHeader>
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Tanulók" :value="props.stats.learners" />
         <StatCard
-            v-if="isSuperAdmin"
+            v-if="props.stats.companies !== null"
             label="Cégek"
-            :value="props.stats.companies ?? 0"
+            :value="props.stats.companies"
         />
         <StatCard
-            v-if="isSuperAdmin"
+            v-if="props.stats.admins !== null"
             label="Adminisztrátorok"
-            :value="props.stats.admins ?? 0"
+            :value="props.stats.admins"
+        />
+        <StatCard
+            v-if="props.stats.distributors !== null"
+            label="Disztribútorok"
+            :value="props.stats.distributors"
         />
     </div>
 

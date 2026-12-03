@@ -15,3 +15,4 @@ Short, numbered records of the decisions that shape Skill K.E.P. Each one has Co
 | 0005 | [Per-company login methods](0005-company-login-methods.md) | Proposed |
 | 0006 | [Company subdomains](0006-company-subdomains.md)           | Proposed |
 | 0007 | [Course access](0007-course-access.md)                     | Accepted |
+| 0008 | [Distributors](0008-distributors.md)                       | Accepted |

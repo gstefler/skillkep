@@ -6,50 +6,88 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Concerns\FlashesGeneratedPassword;
 use App\Http\Requests\Admin\CompanyRequest;
 use App\Models\Company;
+use App\Models\Course;
+use App\Models\Distributor;
 use App\Models\User;
+use App\Services\CourseAccessService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Companies: all of them for a superadmin, the own distributor's companies
+ * for a distributor admin (ADR-0008).
+ */
 class CompanyController extends Controller
 {
     use FlashesGeneratedPassword;
 
-    public function index(): Response
+    private const FIELDS = ['id', 'distributor_id', 'name', 'email', 'vat_id', 'phone'];
+
+    public function index(Request $request): Response
     {
+        $actor = $request->user();
+        $distributorId = $actor->isSuperAdmin() ? ($request->integer('distributor') ?: null) : null;
+
         $companies = Company::query()
+            ->manageableBy($actor)
+            ->when($distributorId, fn ($query) => $query->where('distributor_id', $distributorId))
+            ->with('distributor:id,name')
             ->withCount(['learners', 'admins'])
             ->orderBy('name')
             ->paginate(20)
+            ->withQueryString()
             ->through(fn (Company $company) => [
                 'id' => $company->id,
                 'name' => $company->name,
                 'email' => $company->email,
                 'vat_id' => $company->vat_id,
                 'phone' => $company->phone,
+                'distributor' => $company->distributor->only(['id', 'name']),
                 'learners_count' => $company->learners_count,
                 'admins_count' => $company->admins_count,
             ]);
 
-        return Inertia::render('companies/Index', ['companies' => $companies]);
+        return Inertia::render('companies/Index', [
+            'companies' => $companies,
+            'distributors' => $actor->isSuperAdmin() ? $this->distributorOptions() : [],
+            'filters' => ['distributor' => $distributorId],
+        ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('companies/Create');
+        $actor = $request->user();
+
+        return Inertia::render('companies/Create', [
+            'distributors' => $actor->isSuperAdmin() ? $this->distributorOptions() : [],
+            'selectedDistributorId' => $actor->isSuperAdmin() ? ($request->integer('distributor') ?: null) : null,
+        ]);
     }
 
     public function store(CompanyRequest $request): RedirectResponse
     {
-        $company = Company::query()->create($request->validated());
+        $actor = $request->user();
+
+        $company = Company::query()->create([
+            ...$request->safe()->except('distributor_id'),
+            'distributor_id' => $actor->isSuperAdmin()
+                ? $request->validated('distributor_id')
+                : $actor->distributor_id,
+        ]);
 
         $this->flashToast("{$company->name} létrehozva. Most felvehet hozzá tanulókat.");
 
         return to_route('companies.show', $company);
     }
 
-    public function show(Company $company): Response
+    public function show(Request $request, Company $company): Response
     {
+        Gate::authorize('manage', $company);
+
         $members = fn (UserRole $role) => $company->users()
             ->where('role', $role)
             ->orderBy('name')
@@ -62,30 +100,57 @@ class CompanyController extends Controller
             ]);
 
         return Inertia::render('companies/Show', [
-            'company' => $company->only(['id', 'name', 'email', 'vat_id', 'phone']),
+            'company' => [
+                ...$company->only(self::FIELDS),
+                'distributor' => $company->distributor()->first(['id', 'name'])?->only(['id', 'name']),
+            ],
             'learners' => $members(UserRole::Learner),
-            'admins' => $members(UserRole::Admin),
+            'admins' => $members(UserRole::CompanyAdmin),
+            'courses' => $company->courses()
+                ->orderBy('title')
+                ->get(['courses.id', 'courses.title', 'courses.is_published'])
+                ->map(fn (Course $course) => $course->only(['id', 'title', 'is_published'])),
         ]);
     }
 
-    public function edit(Company $company): Response
+    public function edit(Request $request, Company $company): Response
     {
+        Gate::authorize('manage', $company);
+
         return Inertia::render('companies/Edit', [
-            'company' => $company->only(['id', 'name', 'email', 'vat_id', 'phone']),
+            'company' => $company->only(self::FIELDS),
+            'distributors' => $request->user()->isSuperAdmin() ? $this->distributorOptions() : [],
         ]);
     }
 
-    public function update(CompanyRequest $request, Company $company): RedirectResponse
+    public function update(CompanyRequest $request, Company $company, CourseAccessService $access): RedirectResponse
     {
-        $company->update($request->validated());
+        Gate::authorize('manage', $company);
 
-        $this->flashToast("{$company->name} frissítve.");
+        $company->fill($request->safe()->except('distributor_id'));
+
+        // Only a superadmin may move a company to another distributor; the
+        // courses outside the new catalogue are taken away (ADR-0008).
+        if ($request->user()->isSuperAdmin()) {
+            $company->distributor_id = (int) $request->validated('distributor_id');
+        }
+
+        $moved = $company->isDirty('distributor_id');
+        $company->save();
+
+        $removed = $moved ? $access->pruneCompany($company) : 0;
+
+        $this->flashToast($removed > 0
+            ? "{$company->name} frissítve. {$removed} tanuló hozzáférése megszűnt, mert a kurzusa nincs az új disztribútor kínálatában."
+            : "{$company->name} frissítve.");
 
         return to_route('companies.show', $company);
     }
 
     public function destroy(Company $company): RedirectResponse
     {
+        Gate::authorize('manage', $company);
+
         if ($company->users()->exists()) {
             $this->flashToast('A cég nem törölhető, amíg felhasználók tartoznak hozzá.', 'error');
 
@@ -97,5 +162,11 @@ class CompanyController extends Controller
         $this->flashToast("{$company->name} törölve.");
 
         return to_route('companies.index');
+    }
+
+    /** @return Collection<int, Distributor> */
+    private function distributorOptions(): Collection
+    {
+        return Distributor::query()->orderBy('name')->get(['id', 'name']);
     }
 }

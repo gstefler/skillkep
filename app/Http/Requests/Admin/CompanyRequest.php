@@ -5,12 +5,16 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Used for both creating and updating a company. */
+/**
+ * Used for both creating and updating a company. A superadmin picks the
+ * distributor; a distributor admin's companies always join the own one,
+ * so the field is ignored for them.
+ */
 class CompanyRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isSuperAdmin() ?? false;
+        return $this->user()?->canManageCompanies() ?? false;
     }
 
     /**
@@ -19,10 +23,10 @@ class CompanyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255'],
-            'vat_id' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
+            ...OrganisationRules::rules(),
+            'distributor_id' => $this->user()->isSuperAdmin()
+                ? ['required', 'integer', 'exists:distributors,id']
+                : ['prohibited'],
         ];
     }
 }

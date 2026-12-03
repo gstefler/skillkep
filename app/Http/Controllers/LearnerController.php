@@ -52,12 +52,14 @@ class LearnerController extends Controller
     {
         $user = $request->user();
 
+        // Superadmins and distributor admins pick a company they manage; a
+        // company admin's learners always join the own company.
         return Inertia::render('learners/Create', [
-            'companies' => $user->isSuperAdmin()
-                ? Company::query()->orderBy('name')->get(['id', 'name'])
+            'companies' => $user->canManageCompanies()
+                ? Company::query()->manageableBy($user)->orderBy('name')->get(['id', 'name'])
                 : [],
             'ownCompany' => $user->company?->name,
-            'selectedCompanyId' => $user->isSuperAdmin() && $request->integer('company') > 0
+            'selectedCompanyId' => $user->canManageCompanies() && $request->integer('company') > 0
                 ? $request->integer('company')
                 : null,
         ]);
@@ -67,8 +69,8 @@ class LearnerController extends Controller
     {
         $actor = $request->user();
 
-        $company = $actor->isSuperAdmin()
-            ? Company::query()->whereKey($request->validated('company_id'))->firstOrFail()
+        $company = $actor->canManageCompanies()
+            ? Company::query()->manageableBy($actor)->whereKey($request->validated('company_id'))->firstOrFail()
             : $actor->company;
 
         abort_if($company === null, 403, 'Az adminisztrátorhoz nem tartozik cég.');
