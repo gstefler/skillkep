@@ -24,7 +24,7 @@ return [
     'reserved' => [
         'admin', 'partner', 'www', 'api', 'app', 'auth', 'login', 'sso', 'oauth',
         'mail', 'smtp', 'imap', 'mailpit', 'static', 'cdn', 'assets', 'hls',
-        'manage', 'manage67', 'dokploy', 'traefik', 'status', 'v1', 'v2', 'dev',
+        'manage', 'manage67', 'dokploy', 'traefik', 'dbadmin', 'pgweb', 'db', 'status', 'v1', 'v2', 'dev',
         'staging', 'test', 'demo', 'help', 'support', 'docs', 'blog',
     ],
 
