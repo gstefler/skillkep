@@ -127,12 +127,14 @@ class DistributorTest extends TestCase
         $other = Distributor::factory()->create();
 
         $this->actingAs($admin)->post(route('companies.store'), [
+            'login_method' => 'password',
             'name' => 'Nagy Kft.',
             'email' => 'iroda@nagy.example',
             'distributor_id' => $other->id,
         ])->assertSessionHasErrors('distributor_id');
 
         $this->actingAs($admin)->post(route('companies.store'), [
+            'login_method' => 'password',
             'name' => 'Nagy Kft.',
             'email' => 'iroda@nagy.example',
         ])->assertRedirect();
@@ -360,6 +362,8 @@ class DistributorTest extends TestCase
 
         $this->actingAs(User::factory()->superAdmin()->create())
             ->put(route('companies.update', $company), [
+                'subdomain' => $company->subdomain,
+                'login_method' => 'password',
                 'name' => $company->name,
                 'email' => $company->email,
                 'distributor_id' => $newDistributor->id,
@@ -379,6 +383,8 @@ class DistributorTest extends TestCase
 
         $this->actingAs($admin)
             ->put(route('companies.update', $company), [
+                'subdomain' => $company->subdomain,
+                'login_method' => 'password',
                 'name' => $company->name,
                 'email' => $company->email,
                 'distributor_id' => Distributor::factory()->create()->id,

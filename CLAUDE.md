@@ -25,7 +25,7 @@ A corporate learning portal (LMS) for Hungarian companies, with separate views f
 - `sail bun run types:check`: vue-tsc.
 - `sail artisan test`: PHPUnit feature tests (tests guarded by a disabled Fortify feature are skipped, which is expected). `sail composer test` also runs Pint and PHPStan.
 - `sail composer ci:check`: everything above.
-- Seeded accounts after `sail artisan db:seed` (all with password `password`, local only): `superadmin@example.com` (superadmin), `distributor@example.com` (distributor admin of Tudásháló Partner Kft.), `distributor2@example.com` (distributor admin of Alföldi Képzési Partner Kft.), `admin@example.com` (company admin of Nagy és Társa Kft., a Tudásháló company), `test@example.com` (learner of the same company).
+- Seeded accounts after `sail artisan db:seed` (all with password `password`, local only), each at its own login address (ADR-0006; `APP_URL=http://localhost`): `superadmin@example.com` (superadmin) at http://admin.localhost, `distributor@example.com` (distributor admin of Tudásháló Partner Kft.) and `distributor2@example.com` (distributor admin of Alföldi Képzési Partner Kft.) at http://partner.localhost, `admin@example.com` (company admin of Nagy és Társa Kft., a Tudásháló company) and `test@example.com` (learner of the same company) at http://nagy-es-tarsa-kft.localhost. http://localhost itself has no login.
 - Superadmins are created with `sail artisan user:create-superadmin` (prompts, or `--name= --email=`); the generated password is printed once and emailed.
 - Run `sail bun run check`, `sail bun run types:check` and `sail artisan test` before you commit.
 
@@ -85,7 +85,8 @@ routes/settings.php      Profile, security, appearance
     - `distributor_admin` (`users.distributor_id`): only the own distributor's companies, their company admins and learners, and fellow distributor admins. Passes catalogue courses on to its companies and enrols learners. Never sees other distributors, and cannot open course content.
     - `company_admin` (`users.company_id`): only the own company's learners (create, view, reset password, delete) and their enrolments. Does not create admins.
     - `learner` (`users.company_id`): sees only their courses (`/courses`; `/dashboard` redirects there).
-    - Access: route middleware `admin` (any admin), `companies.manage` (superadmin or distributor admin), `superadmin`; `CompanyPolicy::manage`, `UserPolicy::manage`, `CoursePolicy`; scopes `Company::manageableBy`, `User::manageableLearnersFor`, `User::visibleAdminsFor`, `Course::manageableBy`, `Course::assignableCompaniesFor`. Always list through these scopes.
+    - **Login addresses and methods** (ADR-0005, ADR-0006): superadmins sign in at `admin.<domain>`, distributor admins at `partner.<domain>`, a company's users at `<companies.subdomain>.<domain>` (domain = host of `APP_URL`); the bare domain only shows a pointer and hosts the OAuth callback. Routes are not domain-bound: `ResolvePortal` (web group) binds `App\Support\Portal` and enforces who may use the address. A company signs in with email + password, Microsoft 365 or Google (`companies.login_method`, set by the superadmin or its distributor admin); only superadmins and distributor admins always have passwords. Build cross-host URLs (emails, company login links) with `App\Services\Portals`, never `route()`. OAuth goes through `OAuthGateway` (Socialite) → `CompanyLoginService` (tenant/domain check, `oid`/`sub` binding) → `CompanyLoginController` (central callback + one-time hand-off). In tests, `actingAs()` sends requests to the user's address; guests need `onAdminPortal()` / `onCompanyPortal($company)`.
+- Access: route middleware `admin` (any admin), `companies.manage` (superadmin or distributor admin), `superadmin`; `CompanyPolicy::manage`, `UserPolicy::manage`, `CoursePolicy`; scopes `Company::manageableBy`, `User::manageableLearnersFor`, `User::visibleAdminsFor`, `Course::manageableBy`, `Course::assignableCompaniesFor`. Always list through these scopes.
 - Flow: superadmin creates a distributor and its admin (distributor page); the distributor admin (or the superadmin) creates companies, their admins and learners. A new account gets a generated password: shown once in `GeneratedPasswordBanner` (Inertia flash `generatedPassword`) and emailed by `UserProvisioningService`. Distributors with companies or admins, and companies with users, cannot be deleted.
 - Shared UI for these screens: `DataTable`, `PaginationLinks`, `ConfirmAction`, `NativeSelect`, `OrganisationForm` (company and distributor form). Wayfinder must be generated with `--with-form` (`sail artisan wayfinder:generate --with-form`; the Vite plugin does it in dev).
 - **Courses** (ported from `learning_platform`): `Course` → `Module` (ordered, optional `prerequisite_module_id`) → `Material` (PDF or video) + one `Test` → `Question` (`true_false`, `write`, `select_one`, `select_multiple`, `pair`) → `QuestionOption`; learners' `Attempt`/`AttemptAnswer`, scored by `GradingService`; locks and progress in `CourseProgress`.
@@ -99,7 +100,9 @@ routes/settings.php      Profile, security, appearance
     - The settings pages (Profile, Security = password change, Appearance) are still in English.
     - Certificates and deadlines.
     - Course authoring for admins other than the superadmin (ADR-0009 says how to open it up).
-    - Only `lang/hu/validation.php` exists (it covers the new forms); the auth/password/pagination lang files are still missing, so those messages fall back to English.
+    - Company branding (logo, colours) on the company's login address.
+    - Production switch to the subdomains: Traefik DNS-challenge resolver and `APP_URL=https://skillkep.eu` (see `deploy/compose.production.yml`), Entra and Google OAuth client registration.
+    - Only `lang/hu/validation.php` and `lang/hu/auth.php` exist; the password/pagination lang files are still missing, so those messages fall back to English.
 
 ## Architecture decisions
 
@@ -109,15 +112,15 @@ Decisions are recorded as ADRs in `docs/adr/` (index in `docs/adr/README.md`). R
 - **0002 No self-registration (accepted):** every page requires login; no registration, email verification, 2FA or passkeys.
 - **0003 Deployment (accepted, built):** one image, containers for app (FrankenPHP/Caddy, no Octane, behind Traefik TLS), Horizon, scheduler, PostgreSQL, Redis; Docker restart instead of supervisord.
 - **0004 Video (accepted, built; Caddy part waits for ADR-0003):** HLS via queued ffmpeg, AES-128 key per video; Laravel serves playlist + key after the course-assignment check, Caddy serves segments statically.
-- **0005 Company login methods (proposed):** per company M365, Google Workspace or email + password, with an email allowlist; verify `tid`/`hd` and bind `oid`/`sub`, never trust the email claim alone.
-- **0006 Company subdomains (proposed):** `cegem.skillkep.eu` shows that company's login and branding; single DB, wildcard DNS/TLS, one central OAuth callback.
+- **0005 Company login methods (accepted, built):** one method per company (M365, Google Workspace or email + password), chosen by the superadmin or distributor admin; only provisioned users; verify `tid`/`hd` and bind `oid`/`sub`, never trust the email claim alone; no password fallback except for superadmins.
+- **0006 Company subdomains (accepted, built):** `admin.`, `partner.` and `<company>.skillkep.eu` login addresses; single DB, host-only sessions, wildcard DNS/TLS, one central OAuth callback on the bare domain with a one-time hand-off.
 - **0007 Course access (accepted):** a course is made available to companies, and learners are always enrolled one by one, only for courses their company has.
 - **0008 Distributors (accepted):** four roles (superadmin, distributor admin, company admin, learner); every company belongs to one distributor; courses reach companies only through the distributor's catalogue; distributors have no learners and no access to course content.
 - **0009 Course authoring (accepted):** courses are created from scratch or imported from a ZIP, then edited in the app (modules, materials, tests, questions); separate `create`/`edit` abilities (superadmin for now); materials use the chunked upload; edits never rescore submitted attempts.
 
 ## Production
 
-- https://v2.skillkep.eu, deployed by Dokploy (project `skillkep`). Pushing to `main` builds `ghcr.io/gstefler/skillkep` and triggers the deploy (migrations run first). Details in ADR-0003, compose in `deploy/compose.production.yml`; env vars only in Dokploy.
+- https://v2.skillkep.eu (until the switch to the subdomains of ADR-0006), deployed by Dokploy (project `skillkep`). Pushing to `main` builds `ghcr.io/gstefler/skillkep` and triggers the deploy (migrations run first). Details in ADR-0003, compose in `deploy/compose.production.yml`; env vars only in Dokploy.
 - Mail is not sent: it lands in Mailpit (https://mailpit.skillkep.eu, basic auth).
 - Run artisan in production with `ssh stefler@skillkep.eu docker exec skillkep-app-lovk0r-app-1 php artisan …`.
 

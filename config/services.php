@@ -35,6 +35,22 @@ return [
         ],
     ],
 
+    // Company login (ADR-0005). One multi-tenant Entra app and one Google
+    // OAuth client; their only redirect URI is <APP_URL>/auth/<provider>/callback.
+    'microsoft' => [
+        'client_id' => env('MICROSOFT_CLIENT_ID'),
+        'client_secret' => env('MICROSOFT_CLIENT_SECRET'),
+        'redirect' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/auth/microsoft/callback',
+        // Work and school accounts only; the company's tenant is checked on login.
+        'tenant' => 'organizations',
+    ],
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/auth/google/callback',
+    ],
+
     // HLS transcoding of course videos (ADR-0004).
     'ffmpeg' => [
         'binary' => env('FFMPEG_BINARY', 'ffmpeg'),

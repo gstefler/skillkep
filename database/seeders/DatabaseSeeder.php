@@ -9,13 +9,14 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Local demo data: every account uses the password "password".
+ * Local demo data: every account uses the password "password", and signs in
+ * at its own address (ADR-0006; APP_URL=http://localhost):
  *
- *   superadmin@example.com     superadmin
- *   distributor@example.com    distributor admin of Tudásháló Partner Kft.
- *   distributor2@example.com   distributor admin of Alföldi Képzési Partner Kft.
- *   admin@example.com          company admin of Nagy és Társa Kft. (Tudásháló)
- *   test@example.com           learner of Nagy és Társa Kft.
+ *   superadmin@example.com     superadmin                                   admin.localhost
+ *   distributor@example.com    distributor admin of Tudásháló Partner Kft.  partner.localhost
+ *   distributor2@example.com   distributor admin of Alföldi Képzési Partner partner.localhost
+ *   admin@example.com          company admin of Nagy és Társa Kft.          nagy-es-tarsa-kft.localhost
+ *   test@example.com           learner of Nagy és Társa Kft.                nagy-es-tarsa-kft.localhost
  */
 class DatabaseSeeder extends Seeder
 {
@@ -29,9 +30,9 @@ class DatabaseSeeder extends Seeder
         $tudashaloAdmin = $this->account('Németh Ádám', 'distributor@example.com', UserRole::DistributorAdmin, distributor: $tudashalo, creator: $superAdmin);
         $alfoldiAdmin = $this->account('Balogh Zsuzsanna', 'distributor2@example.com', UserRole::DistributorAdmin, distributor: $alfoldi, creator: $superAdmin);
 
-        $nagy = $this->company($tudashalo, ['name' => 'Nagy és Társa Kft.', 'email' => 'iroda@nagyestarsa.example', 'vat_id' => '12345678-2-41', 'phone' => '+36 1 234 5678']);
-        $budai = $this->company($tudashalo, ['name' => 'Budai Logisztika Zrt.', 'email' => 'info@budailogisztika.example', 'vat_id' => '23456789-2-13', 'phone' => '+36 1 345 6789']);
-        $tisza = $this->company($alfoldi, ['name' => 'Tisza Élelmiszer Kft.', 'email' => 'hr@tiszaelelmiszer.example', 'vat_id' => '34567890-2-06', 'phone' => '+36 62 456 789']);
+        $nagy = $this->company($tudashalo, ['name' => 'Nagy és Társa Kft.', 'subdomain' => 'nagy-es-tarsa-kft', 'email' => 'iroda@nagyestarsa.example', 'vat_id' => '12345678-2-41', 'phone' => '+36 1 234 5678']);
+        $budai = $this->company($tudashalo, ['name' => 'Budai Logisztika Zrt.', 'subdomain' => 'budai-logisztika-zrt', 'email' => 'info@budailogisztika.example', 'vat_id' => '23456789-2-13', 'phone' => '+36 1 345 6789']);
+        $tisza = $this->company($alfoldi, ['name' => 'Tisza Élelmiszer Kft.', 'subdomain' => 'tisza-elelmiszer-kft', 'email' => 'hr@tiszaelelmiszer.example', 'vat_id' => '34567890-2-06', 'phone' => '+36 62 456 789']);
 
         $this->account('Szabó Katalin', 'admin@example.com', UserRole::CompanyAdmin, $nagy, $tudashaloAdmin);
         $this->account('Horváth Péter', 'admin.budai@example.com', UserRole::CompanyAdmin, $budai, $tudashaloAdmin);

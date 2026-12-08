@@ -17,6 +17,8 @@ class SecurityController extends Controller
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
+        abort_unless($request->user()->usesPassword(), 404);
+
         $props = [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ];
@@ -29,6 +31,8 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request): RedirectResponse
     {
+        abort_unless($request->user()->usesPassword(), 404);
+
         $request->user()->update([
             'password' => $request->password,
         ]);

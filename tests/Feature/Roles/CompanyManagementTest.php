@@ -33,6 +33,7 @@ class CompanyManagementTest extends TestCase
         $distributor = Distributor::factory()->create();
 
         $this->actingAs($superAdmin)->post(route('companies.store'), [
+            'login_method' => 'password',
             'name' => 'Nagy Kft.',
             'email' => 'iroda@nagy.example',
             'vat_id' => '12345678-2-41',
@@ -44,6 +45,8 @@ class CompanyManagementTest extends TestCase
 
         $this->actingAs($superAdmin)
             ->put(route('companies.update', $company), [
+                'subdomain' => $company->subdomain,
+                'login_method' => 'password',
                 'name' => 'Nagy Zrt.',
                 'email' => 'iroda@nagy.example',
                 'distributor_id' => $distributor->id,

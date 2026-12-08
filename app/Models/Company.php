@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LoginMethod;
 use App\Enums\UserRole;
 use Database\Factories\CompanyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,6 +20,10 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $distributor_id
  * @property string $name
+ * @property string $subdomain
+ * @property LoginMethod $login_method
+ * @property string|null $microsoft_tenant_id
+ * @property string|null $google_domain
  * @property string $email
  * @property string|null $vat_id
  * @property string|null $phone
@@ -26,11 +31,32 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Distributor $distributor
  */
-#[Fillable(['distributor_id', 'name', 'email', 'vat_id', 'phone'])]
+#[Fillable(['distributor_id', 'name', 'subdomain', 'login_method', 'microsoft_tenant_id', 'google_domain', 'email', 'vat_id', 'phone'])]
 class Company extends Model
 {
     /** @use HasFactory<CompanyFactory> */
     use HasFactory;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'login_method' => LoginMethod::class,
+        ];
+    }
+
+    /**
+     * The identity provider's organisation the company's users must come
+     * from: the Entra tenant id or the Google Workspace domain.
+     */
+    public function identityOrganisation(): ?string
+    {
+        return match ($this->login_method) {
+            LoginMethod::Microsoft => $this->microsoft_tenant_id,
+            LoginMethod::Google => $this->google_domain,
+            LoginMethod::Password => null,
+        };
+    }
 
     /** @return BelongsTo<Distributor, $this> */
     public function distributor(): BelongsTo

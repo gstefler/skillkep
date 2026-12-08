@@ -13,7 +13,7 @@ class HorizonAccessTest extends TestCase
 
     public function test_guests_are_sent_to_the_login_page(): void
     {
-        $this->get('/horizon')->assertRedirect(route('login'));
+        $this->onAdminPortal()->get('/horizon')->assertRedirect(route('login'));
     }
 
     public function test_learners_and_admins_cannot_open_horizon(): void

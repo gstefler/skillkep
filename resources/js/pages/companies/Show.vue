@@ -32,6 +32,7 @@ type Member = {
     id: number;
     name: string;
     email: string;
+    uses_password: boolean;
     created_at: string;
 };
 
@@ -42,6 +43,11 @@ const props = defineProps<{
         email: string;
         vat_id: string | null;
         phone: string | null;
+        login_url: string;
+        login_method: string;
+        login_method_label: string;
+        microsoft_tenant_id: string | null;
+        google_domain: string | null;
         distributor: { id: number; name: string } | null;
     };
     learners: Member[];
@@ -104,6 +110,34 @@ setLayoutProps({
             <div class="grid gap-1">
                 <dt class="text-xs font-medium text-subtle">Kapcsolattartó</dt>
                 <dd>{{ company.email }}</dd>
+            </div>
+            <div class="grid gap-1 sm:col-span-2">
+                <dt class="text-xs font-medium text-subtle">Belépési cím</dt>
+                <dd>
+                    <a
+                        :href="company.login_url"
+                        class="font-mono text-link hover:underline"
+                        target="_blank"
+                        rel="noopener"
+                        >{{ company.login_url }}</a
+                    >
+                </dd>
+            </div>
+            <div class="grid gap-1 sm:col-span-2">
+                <dt class="text-xs font-medium text-subtle">Belépési mód</dt>
+                <dd>
+                    {{ company.login_method_label }}
+                    <span
+                        v-if="
+                            company.microsoft_tenant_id || company.google_domain
+                        "
+                        class="font-mono text-muted-foreground"
+                        >({{
+                            company.microsoft_tenant_id ??
+                            company.google_domain
+                        }})</span
+                    >
+                </dd>
             </div>
         </dl>
     </section>
@@ -191,6 +225,7 @@ setLayoutProps({
                     <td>
                         <div class="flex justify-end gap-1">
                             <ConfirmAction
+                                v-if="admin.uses_password"
                                 :title="`${admin.name} jelszavának visszaállítása`"
                                 description="Új ideiglenes jelszó készül, amelyet e-mailben is megkap. A régi jelszó azonnal érvénytelen lesz."
                                 confirm-label="Jelszó visszaállítása"

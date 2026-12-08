@@ -26,4 +26,14 @@ export type User = {
 
 export type Auth = {
     user: User;
+    usesPassword: boolean;
+};
+
+export type LoginMethod = 'password' | 'microsoft' | 'google';
+
+/** The login address of the current page (ADR-0006). */
+export type Portal = {
+    type: 'root' | 'admin' | 'partner' | 'company';
+    name: string | null;
+    loginMethod: LoginMethod | null;
 };

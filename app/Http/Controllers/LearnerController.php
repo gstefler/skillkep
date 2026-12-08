@@ -26,7 +26,7 @@ class LearnerController extends Controller
 
         $learners = User::query()
             ->manageableLearnersFor($request->user())
-            ->with('company:id,name')
+            ->with('company:id,name,login_method')
             ->when($term !== '', function ($query) use ($term): void {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
                 $query->where(fn ($q) => $q->whereLike('name', $like)->orWhereLike('email', $like));
@@ -38,6 +38,7 @@ class LearnerController extends Controller
                 'id' => $learner->id,
                 'name' => $learner->name,
                 'email' => $learner->email,
+                'uses_password' => $learner->usesPassword(),
                 'company' => $learner->company?->only(['id', 'name']),
                 'created_at' => $learner->created_at?->format('Y. m. d.'),
             ]);
@@ -94,7 +95,7 @@ class LearnerController extends Controller
         Gate::authorize('manage', $user);
         abort_unless($user->isLearner(), 404);
 
-        $user->load(['company:id,name', 'createdBy:id,name']);
+        $user->load(['company:id,name,login_method', 'createdBy:id,name']);
 
         // Courses available to the learner's company; access is still per learner (ADR-0007).
         $enrolledIds = $user->courses()->pluck('courses.id')->all();
@@ -118,6 +119,7 @@ class LearnerController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'uses_password' => $user->usesPassword(),
                 'company' => $user->company?->only(['id', 'name']),
                 'created_by' => $user->createdBy?->name,
                 'created_at' => $user->created_at?->format('Y. m. d.'),

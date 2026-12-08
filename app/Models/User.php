@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LoginMethod;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by_user_id
  * @property Carbon|null $email_verified_at
  * @property string $password
+ * @property string|null $oauth_provider
+ * @property string|null $oauth_subject
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -33,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $createdBy
  */
 #[Fillable(['name', 'email', 'password', 'role', 'distributor_id', 'company_id', 'created_by_user_id'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'oauth_provider', 'oauth_subject'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -77,6 +80,37 @@ class User extends Authenticatable
     public function canAdminister(): bool
     {
         return ! $this->isLearner();
+    }
+
+    /**
+     * How the user signs in: admins above companies always with a password,
+     * company users with their company's method (ADR-0005).
+     */
+    public function loginMethod(): LoginMethod
+    {
+        if ($this->company_id === null) {
+            return LoginMethod::Password;
+        }
+
+        return $this->company->login_method;
+    }
+
+    public function usesPassword(): bool
+    {
+        return $this->loginMethod() === LoginMethod::Password;
+    }
+
+    /**
+     * Password reset links are only sent to users who sign in with a
+     * password, and they point to the user's own login address.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        if ($this->usesPassword()) {
+            parent::sendPasswordResetNotification($token);
+        }
     }
 
     /** Superadmins and distributor admins manage companies and their admins. */

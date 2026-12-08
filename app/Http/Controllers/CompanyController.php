@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\LoginMethod;
 use App\Enums\UserRole;
 use App\Http\Controllers\Concerns\FlashesGeneratedPassword;
 use App\Http\Requests\Admin\CompanyRequest;
@@ -10,6 +11,7 @@ use App\Models\Course;
 use App\Models\Distributor;
 use App\Models\User;
 use App\Services\CourseAccessService;
+use App\Services\Portals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -25,7 +27,12 @@ class CompanyController extends Controller
 {
     use FlashesGeneratedPassword;
 
-    private const FIELDS = ['id', 'distributor_id', 'name', 'email', 'vat_id', 'phone'];
+    private const FIELDS = [
+        'id', 'distributor_id', 'name', 'subdomain', 'login_method', 'microsoft_tenant_id', 'google_domain',
+        'email', 'vat_id', 'phone',
+    ];
+
+    public function __construct(private Portals $portals) {}
 
     public function index(Request $request): Response
     {
@@ -46,6 +53,8 @@ class CompanyController extends Controller
                 'email' => $company->email,
                 'vat_id' => $company->vat_id,
                 'phone' => $company->phone,
+                'login_url' => $this->portals->companyUrl($company),
+                'login_method' => $company->login_method->label(),
                 'distributor' => $company->distributor->only(['id', 'name']),
                 'learners_count' => $company->learners_count,
                 'admins_count' => $company->admins_count,
@@ -65,6 +74,7 @@ class CompanyController extends Controller
         return Inertia::render('companies/Create', [
             'distributors' => $actor->isSuperAdmin() ? $this->distributorOptions() : [],
             'selectedDistributorId' => $actor->isSuperAdmin() ? ($request->integer('distributor') ?: null) : null,
+            ...$this->loginOptions(),
         ]);
     }
 
@@ -73,7 +83,7 @@ class CompanyController extends Controller
         $actor = $request->user();
 
         $company = Company::query()->create([
-            ...$request->safe()->except('distributor_id'),
+            ...$this->companyData($request),
             'distributor_id' => $actor->isSuperAdmin()
                 ? $request->validated('distributor_id')
                 : $actor->distributor_id,
@@ -96,12 +106,15 @@ class CompanyController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'uses_password' => $company->login_method === LoginMethod::Password,
                 'created_at' => $user->created_at?->format('Y. m. d.'),
             ]);
 
         return Inertia::render('companies/Show', [
             'company' => [
                 ...$company->only(self::FIELDS),
+                'login_url' => $this->portals->companyUrl($company),
+                'login_method_label' => $company->login_method->label(),
                 'distributor' => $company->distributor()->first(['id', 'name'])?->only(['id', 'name']),
             ],
             'learners' => $members(UserRole::Learner),
@@ -120,6 +133,7 @@ class CompanyController extends Controller
         return Inertia::render('companies/Edit', [
             'company' => $company->only(self::FIELDS),
             'distributors' => $request->user()->isSuperAdmin() ? $this->distributorOptions() : [],
+            ...$this->loginOptions(),
         ]);
     }
 
@@ -127,7 +141,7 @@ class CompanyController extends Controller
     {
         Gate::authorize('manage', $company);
 
-        $company->fill($request->safe()->except('distributor_id'));
+        $company->fill($this->companyData($request));
 
         // Only a superadmin may move a company to another distributor; the
         // courses outside the new catalogue are taken away (ADR-0008).
@@ -136,6 +150,13 @@ class CompanyController extends Controller
         }
 
         $moved = $company->isDirty('distributor_id');
+
+        // A new identity provider or organisation means new accounts: the
+        // users are bound again on their next login (ADR-0005).
+        if ($company->isDirty(['login_method', 'microsoft_tenant_id', 'google_domain'])) {
+            $company->users()->update(['oauth_provider' => null, 'oauth_subject' => null]);
+        }
+
         $company->save();
 
         $removed = $moved ? $access->pruneCompany($company) : 0;
@@ -162,6 +183,30 @@ class CompanyController extends Controller
         $this->flashToast("{$company->name} törölve.");
 
         return to_route('companies.index');
+    }
+
+    /**
+     * The validated fields; the provider setting of the methods not chosen
+     * is cleared.
+     *
+     * @return array<string, mixed>
+     */
+    private function companyData(CompanyRequest $request): array
+    {
+        return [
+            'microsoft_tenant_id' => null,
+            'google_domain' => null,
+            ...$request->safe()->except('distributor_id'),
+        ];
+    }
+
+    /** @return array{loginMethods: list<array{value: string, label: string, available: bool}>, domain: string} */
+    private function loginOptions(): array
+    {
+        return [
+            'loginMethods' => array_map(fn (LoginMethod $method) => $method->toOption(), LoginMethod::cases()),
+            'domain' => $this->portals->domain(),
+        ];
     }
 
     /** @return Collection<int, Distributor> */
