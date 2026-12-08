@@ -29,3 +29,4 @@ Client companies often already have Microsoft 365 or Google Workspace and would 
 - `App\Enums\LoginMethod`; `App\Services\OAuthGateway` (Socialite, stateless) returns an `App\Support\ExternalIdentity`; `App\Services\CompanyLoginService` checks the organisation and picks or binds the user; `App\Http\Controllers\Auth\CompanyLoginController` runs the flow across hosts (see ADR-0006).
 - Env: `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. A method whose credentials are missing can't be chosen for a company.
 - Redirect URIs to register: `<APP_URL>/auth/microsoft/callback` and `<APP_URL>/auth/google/callback` (in production `https://skillkep.eu/auth/…/callback`; locally `http://localhost/auth/…/callback`).
+- Setup guides (Hungarian): [Microsoft 365](../guides/microsoft-365-login.md), [Google Workspace](../guides/google-workspace-login.md).
