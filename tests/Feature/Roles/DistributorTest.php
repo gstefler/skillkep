@@ -249,7 +249,7 @@ class DistributorTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->has('courses.data', 1)
                 ->where('courses.data.0.id', $inCatalogue->id)
-                ->where('canUpload', false));
+                ->where('canCreate', false));
 
         $this->actingAs($admin)->get(route('manage.courses.show', $inCatalogue))
             ->assertOk()

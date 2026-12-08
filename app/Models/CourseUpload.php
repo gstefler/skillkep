@@ -13,32 +13,40 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A resumable, chunked ZIP upload. The client sends fixed-size chunks in any
+ * A resumable, chunked upload. The client sends fixed-size chunks in any
  * order (and again after a pause); each chunk is written in place into the
- * archive and marked as received. Once complete, a queued job imports it.
+ * file and marked as received. Two kinds share the mechanism:
+ *
+ * - course import (no module_id): a ZIP that a queued job imports as a new course;
+ * - material (module_id set): one PDF or video, attached to the module when
+ *   complete (ADR-0009).
  *
  * @property string $id
  * @property int $user_id
+ * @property int|null $module_id
  * @property string $fingerprint
  * @property string $filename
  * @property int $size
  * @property int $chunk_size
  * @property int $total_chunks
- * @property int $pass_score
+ * @property int|null $pass_score
  * @property bool $lock_modules
  * @property CourseUploadStatus $status
  * @property string|null $stage
  * @property int $stage_progress
  * @property int|null $course_id
+ * @property int|null $material_id
  * @property array<string, int>|null $result
  * @property string|null $error
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Course|null $course
+ * @property-read Module|null $module
+ * @property-read Material|null $material
  */
 #[Fillable([
-    'user_id', 'fingerprint', 'filename', 'size', 'chunk_size', 'total_chunks', 'pass_score',
-    'lock_modules', 'status', 'stage', 'stage_progress', 'course_id', 'result', 'error',
+    'user_id', 'module_id', 'fingerprint', 'filename', 'size', 'chunk_size', 'total_chunks', 'pass_score',
+    'lock_modules', 'status', 'stage', 'stage_progress', 'course_id', 'material_id', 'result', 'error',
 ])]
 class CourseUpload extends Model
 {
@@ -83,11 +91,30 @@ class CourseUpload extends Model
         return $this->belongsTo(Course::class);
     }
 
+    /** @return BelongsTo<Module, $this> */
+    public function module(): BelongsTo
+    {
+        return $this->belongsTo(Module::class);
+    }
+
+    /** @return BelongsTo<Material, $this> */
+    public function material(): BelongsTo
+    {
+        return $this->belongsTo(Material::class);
+    }
+
+    /** A single material file for a module, not a course archive. */
+    public function isMaterial(): bool
+    {
+        return $this->module_id !== null;
+    }
+
     public function directory(): string
     {
         return Storage::disk('local')->path("course-uploads/{$this->getKey()}");
     }
 
+    /** The uploaded file: the course archive or the material file. */
     public function archivePath(): string
     {
         return $this->directory().'/archive.zip';

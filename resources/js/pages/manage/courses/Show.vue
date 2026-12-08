@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import {
     Building2,
     CircleAlert,
     Eye,
     FileText,
+    Layers,
     ListChecks,
     Lock,
     Network,
+    Pencil,
     Search,
     Users,
     Video,
@@ -20,19 +22,10 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { formatBytes, formatDuration } from '@/composables/useChunkedUpload';
 import { dashboard } from '@/routes';
 import { show as preview } from '@/routes/courses';
-import {
-    destroy,
-    index,
-    publish,
-    sequentialModules,
-    show,
-    update,
-} from '@/routes/manage/courses';
+import { destroy, edit, index, publish, show } from '@/routes/manage/courses';
 import { update as updateCompanies } from '@/routes/manage/courses/companies';
 import { update as updateDistributors } from '@/routes/manage/courses/distributors';
 import { update as updateLearners } from '@/routes/manage/courses/learners';
@@ -99,6 +92,7 @@ const props = defineProps<{
     companies: CompanyOption[];
     learners: LearnerOption[];
     canAdminister: boolean;
+    canEdit: boolean;
     canAssignCompanies: boolean;
     canPreview: boolean;
 }>();
@@ -314,14 +308,6 @@ function saveLearners(): void {
     );
 }
 
-function toggleSequential(): void {
-    router.patch(
-        sequentialModules.url(props.course.id),
-        {},
-        { preserveScroll: true },
-    );
-}
-
 const enrolledCount = computed(() => selectedLearners.value.length);
 // A company admin only sees courses available to the own company.
 const hasCompanies = computed(
@@ -346,6 +332,11 @@ const videoBadge = {
             }}</Badge>
             <Button v-if="canPreview" variant="outline" as-child>
                 <Link :href="preview(course.slug)"><Eye /> Tanulói nézet</Link>
+            </Button>
+            <Button v-if="canEdit" variant="outline" as-child>
+                <Link :href="edit(course.id)"
+                    ><Pencil /> Tartalom szerkesztése</Link
+                >
             </Button>
             <template v-if="canAdminister">
                 <ConfirmAction
@@ -384,57 +375,6 @@ const videoBadge = {
             </template>
         </template>
     </PageHeader>
-
-    <!-- Course data and module order (superadmin) -->
-    <section
-        v-if="canAdminister"
-        class="grid gap-5 rounded-lg border border-border bg-card p-(--kep-card-pad)"
-        aria-labelledby="course-settings"
-    >
-        <h2 id="course-settings" class="text-lg font-semibold">Beállítások</h2>
-        <Form
-            v-bind="update.form(course.id)"
-            v-slot="{ errors, processing }"
-            class="grid max-w-2xl gap-4"
-            :options="{ preserveScroll: true }"
-        >
-            <div class="grid gap-2">
-                <Label for="title">Cím</Label>
-                <Input
-                    id="title"
-                    name="title"
-                    required
-                    :default-value="course.title"
-                />
-                <InputError :message="errors.title" />
-            </div>
-            <div class="grid gap-2">
-                <Label for="description">Leírás</Label>
-                <textarea
-                    id="description"
-                    name="description"
-                    rows="3"
-                    class="kep-textarea"
-                    :value="course.description ?? ''"
-                />
-                <InputError :message="errors.description" />
-            </div>
-            <div>
-                <Button type="submit" variant="outline" :disabled="processing"
-                    >Adatok mentése</Button
-                >
-            </div>
-        </Form>
-        <label class="kep-switch">
-            <input
-                type="checkbox"
-                :checked="course.sequential_modules"
-                @change="toggleSequential"
-            />
-            Sorrendben teljesítendő modulok (a következő modul az előző teszt
-            teljesítése után nyílik meg)
-        </label>
-    </section>
 
     <!-- Distributors (superadmin) -->
     <section
@@ -695,14 +635,32 @@ const videoBadge = {
 
     <!-- Modules -->
     <section class="grid gap-3" aria-labelledby="course-modules">
-        <h2 id="course-modules" class="text-lg font-semibold">
-            Modulok
-            <span class="text-sm font-normal text-subtle tabular-nums"
-                >({{ modules.length }})</span
-            >
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="course-modules" class="text-lg font-semibold">
+                Modulok
+                <span class="text-sm font-normal text-subtle tabular-nums"
+                    >({{ modules.length }})</span
+                >
+            </h2>
+            <Button v-if="canEdit" variant="outline" as-child>
+                <Link :href="edit(course.id)"
+                    ><Pencil /> Tartalom szerkesztése</Link
+                >
+            </Button>
+        </div>
 
-        <ol class="grid gap-3">
+        <EmptyState
+            v-if="modules.length === 0"
+            :icon="Layers"
+            title="A kurzusnak még nincs modulja"
+            :description="
+                canEdit
+                    ? 'A modulokat, tananyagokat és teszteket a Tartalom szerkesztése gombbal veheti fel.'
+                    : 'A kurzus tartalma még készül.'
+            "
+        />
+
+        <ol v-else class="grid gap-3">
             <li
                 v-for="(module, position) in modules"
                 :key="module.id"
@@ -759,10 +717,7 @@ const videoBadge = {
                             >{{ material.video_status_label }}</Badge
                         >
                         <ConfirmAction
-                            v-if="
-                                canAdminister &&
-                                material.video_status === 'failed'
-                            "
+                            v-if="canEdit && material.video_status === 'failed'"
                             :title="`${material.title} újrafeldolgozása`"
                             :description="
                                 material.video_error ??

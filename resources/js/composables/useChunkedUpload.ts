@@ -5,17 +5,18 @@ import {
     complete as completeRoute,
     destroy as destroyRoute,
     show as showRoute,
-    store as storeRoute,
 } from '@/routes/manage/courses/uploads';
 
-// Resumable, chunked ZIP upload of a course (see CourseUploadController).
+// Resumable, chunked upload (see CourseUploadController): a course ZIP for
+// import, or a single material file for a module (ADR-0009). Only the start
+// endpoint differs; chunks, completion and discarding are shared.
 //
 // The file is cut into fixed-size chunks, sent in parallel with raw PUTs.
 // "Pause" aborts the requests in flight; "Resume" asks the server which
 // chunks it already has and sends only the rest. Picking the same file again
 // after a reload resumes too, because the server matches it by name, size
-// and modification time. After the last chunk the server queues the import,
-// and this composable polls it until it finishes.
+// and modification time. After the last chunk the server queues the import
+// (polled here until it finishes) or attaches the material at once.
 
 export type UploadPhase =
     | 'idle'
@@ -43,9 +44,17 @@ export type UploadPayload = {
     result: { modules: number; materials: number; questions: number } | null;
     error: string | null;
     course: { id: number; title: string } | null;
+    material: { id: number; title: string } | null;
 };
 
-export type UploadSettings = { passScore: number; lockModules: boolean };
+export type ChunkedUploadOptions = {
+    /** URL that starts (or resumes) an upload of the file. */
+    startUrl: () => string;
+    /** Error message for a file that cannot be uploaded here, or null. */
+    accept: (file: File) => string | null;
+    /** Error message when starting without a file. */
+    missingFileMessage: string;
+};
 
 const PARALLEL = 3;
 const MAX_RETRIES = 5;
@@ -135,7 +144,7 @@ function isAbort(error: unknown): boolean {
     return error instanceof DOMException && error.name === 'AbortError';
 }
 
-export function useChunkedUpload() {
+export function useChunkedUpload(options: ChunkedUploadOptions) {
     const phase = ref<UploadPhase>('idle');
     const file = shallowRef<File | null>(null);
     const upload = ref<UploadPayload | null>(null);
@@ -395,9 +404,11 @@ export function useChunkedUpload() {
         error.value = null;
         notice.value = null;
 
-        if (selected && !/\.zip$/i.test(selected.name)) {
+        const rejection = selected ? options.accept(selected) : null;
+
+        if (rejection) {
             file.value = null;
-            error.value = 'A fájlnak ZIP-archívumnak kell lennie.';
+            error.value = rejection;
 
             return;
         }
@@ -409,14 +420,17 @@ export function useChunkedUpload() {
         phase.value = 'idle';
     }
 
-    /** Start the upload, or resume it after a pause, an error or a reload. */
-    async function start(settings: UploadSettings): Promise<void> {
+    /**
+     * Start the upload, or resume it after a pause, an error or a reload.
+     * `extra` goes along with the start request (e.g. import settings).
+     */
+    async function start(extra: Record<string, unknown> = {}): Promise<void> {
         if (isBusy.value) {
             return;
         }
 
         if (!file.value) {
-            error.value = 'Először válasszon ki egy ZIP-fájlt.';
+            error.value = options.missingFileMessage;
 
             return;
         }
@@ -430,13 +444,12 @@ export function useChunkedUpload() {
         try {
             const data = await requestJson<UploadPayload>(
                 'POST',
-                storeRoute.url(),
+                options.startUrl(),
                 {
+                    ...extra,
                     filename: file.value.name,
                     size: file.value.size,
                     last_modified: file.value.lastModified,
-                    pass_score: settings.passScore,
-                    lock_modules: settings.lockModules,
                 },
             );
 

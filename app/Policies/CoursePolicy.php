@@ -54,7 +54,27 @@ class CoursePolicy
             || ($user->isDistributorAdmin() && $course->isInCatalogueOf($user->distributor_id));
     }
 
-    /** Upload, edit, publish, delete, and put in distributor catalogues: superadmins only. */
+    /**
+     * Create a course from scratch or by ZIP upload (ADR-0009): superadmins
+     * only for now. Widen this together with edit() to let other admins author.
+     */
+    public function create(User $user): bool
+    {
+        return $user->isSuperAdmin();
+    }
+
+    /**
+     * Change the course content: data, modules, materials, tests and
+     * questions (ADR-0009). Superadmins only for now; kept apart from
+     * administer() so authoring can be opened up without also handing out
+     * publishing, deletion and catalogue placement.
+     */
+    public function edit(User $user, Course $course): bool
+    {
+        return $user->isSuperAdmin();
+    }
+
+    /** Publish, delete, and put in distributor catalogues: superadmins only. */
     public function administer(User $user, Course $course): bool
     {
         return $user->isSuperAdmin();

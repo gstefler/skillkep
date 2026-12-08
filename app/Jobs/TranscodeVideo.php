@@ -96,6 +96,14 @@ class TranscodeVideo implements ShouldQueue
                 throw new RuntimeException('Az ffmpeg hibával leállt: '.Str::limit(trim($result->errorOutput()), 400));
             }
 
+            // Deleted in the editor while ffmpeg ran: drop what was made for it.
+            if (! Material::query()->whereKey($material->id)->exists()) {
+                $hls->deleteDirectory($outputDirectory);
+                $material->deleteFiles();
+
+                return;
+            }
+
             $previousDirectory = $material->hls_directory;
 
             $material->forceFill([

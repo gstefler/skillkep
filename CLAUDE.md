@@ -46,7 +46,8 @@ resources/js/
   components/            App components (AppSidebar, NavMain, PageHeader, StatCard, ProgressBar, EmptyState…)
   components/ui/         shadcn-vue components, already restyled to the design system (see below)
   composables/useRole.ts Role checks for the UI (the server enforces the rules)
-  pages/                 Inertia pages (Dashboard, auth/*, settings/*, distributors/*, companies/*, admins/*, learners/*, courses/*, manage/courses/*)
+  components/course-editor/ Course editor parts (MaterialUploader, QuestionDialog, ReorderButtons)
+  pages/                 Inertia pages (Dashboard, auth/*, settings/*, distributors/*, companies/*, admins/*, learners/*, courses/*, manage/courses/*, manage/modules/*)
 routes/web.php           "/" redirects to /dashboard; the auth middleware sends guests to /login
 routes/settings.php      Profile, security, appearance
 ```
@@ -90,12 +91,14 @@ routes/settings.php      Profile, security, appearance
 - **Courses** (ported from `learning_platform`): `Course` → `Module` (ordered, optional `prerequisite_module_id`) → `Material` (PDF or video) + one `Test` → `Question` (`true_false`, `write`, `select_one`, `select_multiple`, `pair`) → `QuestionOption`; learners' `Attempt`/`AttemptAnswer`, scored by `GradingService`; locks and progress in `CourseProgress`.
     - Access (ADR-0007, ADR-0008): superadmin puts a course in distributors' catalogues (`course_distributor`); the superadmin or the distributor admin makes it available to that distributor's companies (`company_course`); learners are still enrolled one by one (`course_user`, pivot model `Enrollment`) by an admin who manages them. `CourseAccessService` keeps catalogue ⊇ availability ⊇ enrolment when something is taken away. `CoursePolicy` (`view` / `manage` / `assignCompanies` / `administer`), `Course::manageableBy`, `Course::assignableCompaniesFor`, `Course::enrollableLearnersFor`.
     - Management UI under `/manage/courses` (`Manage\*` controllers, `pages/manage/courses`); learner UI under `/courses/{slug}` (`pages/courses`, `pages/attempts`).
+    - Authoring (ADR-0009): a course is created empty (`manage/courses/create`) or imported from a ZIP, then edited in `manage/courses/{course}/edit` (data, module outline) and `manage/modules/{module}/edit` (module data, materials, test, questions). Guarded by `CoursePolicy::create` / `edit` (superadmin only for now; `administer` keeps publish, delete, catalogue). `CourseStructure` renumbers and re-chains prerequisites after every change; `QuestionWriter` keeps option ids; submitted attempts keep their scores. A material is uploaded through the same chunked upload (a `course_uploads` row with `module_id`), attached by `MaterialUploadService` on completion. An empty course cannot be published.
     - Upload: superadmin only, ZIP only, resumable chunked upload (`CourseUpload`, `Manage\CourseUploadController`, client in `composables/useChunkedUpload.ts`: pause/resume, progress, speed, ETA). `ProcessCourseUpload` (queue `imports`) extracts and imports via `CourseImportService`; `course-uploads:prune` runs daily.
     - Video (ADR-0004): `TranscodeVideo` (queue `video`) makes AES-128 HLS with ffmpeg. Key + playlist on the private `local` disk, segments on the `hls` disk (`storage/app/hls`, linked to `public/hls` by `sail artisan storage:link`, URL `HLS_URL`, default `/hls`). `MaterialController` serves the PDF, playlist and key after the access check; `HlsVideo.vue` plays it with hls.js.
     - Jobs are pushed on the default connection's `imports` / `video` lists; the Horizon supervisors of the same names consume them. Locally the `horizon` container (started by `sail up`) runs all three supervisors and the `scheduler` container runs `schedule:work`; after changing job code run `sail artisan horizon:terminate` (Docker restarts it). A plain `sail artisan queue:work` only listens on `default`, so it never picks up imports or videos.
 - **Not done yet:**
     - The settings pages (Profile, Security = password change, Appearance) are still in English.
-    - Certificates, deadlines and course editing beyond title/description (modules and materials come only from the ZIP).
+    - Certificates and deadlines.
+    - Course authoring for admins other than the superadmin (ADR-0009 says how to open it up).
     - Only `lang/hu/validation.php` exists (it covers the new forms); the auth/password/pagination lang files are still missing, so those messages fall back to English.
 
 ## Architecture decisions
@@ -110,6 +113,7 @@ Decisions are recorded as ADRs in `docs/adr/` (index in `docs/adr/README.md`). R
 - **0006 Company subdomains (proposed):** `cegem.skillkep.eu` shows that company's login and branding; single DB, wildcard DNS/TLS, one central OAuth callback.
 - **0007 Course access (accepted):** a course is made available to companies, and learners are always enrolled one by one, only for courses their company has.
 - **0008 Distributors (accepted):** four roles (superadmin, distributor admin, company admin, learner); every company belongs to one distributor; courses reach companies only through the distributor's catalogue; distributors have no learners and no access to course content.
+- **0009 Course authoring (accepted):** courses are created from scratch or imported from a ZIP, then edited in the app (modules, materials, tests, questions); separate `create`/`edit` abilities (superadmin for now); materials use the chunked upload; edits never rescore submitted attempts.
 
 ## Production
 
