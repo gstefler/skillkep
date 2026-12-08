@@ -35,7 +35,7 @@ import {
 import type { UploadPayload } from '@/composables/useChunkedUpload';
 import { dashboard } from '@/routes';
 import { index, show } from '@/routes/manage/courses';
-import { create } from '@/routes/manage/courses/uploads';
+import { create, store } from '@/routes/manage/courses/uploads';
 
 defineOptions({
     layout: {
@@ -72,7 +72,14 @@ const {
     pause,
     discard,
     reset,
-} = useChunkedUpload();
+} = useChunkedUpload({
+    startUrl: () => store.url(),
+    accept: (selected) =>
+        /\.zip$/i.test(selected.name)
+            ? null
+            : 'A fájlnak ZIP-archívumnak kell lennie.',
+    missingFileMessage: 'Először válasszon ki egy ZIP-fájlt.',
+});
 
 const passScore = ref(60);
 const lockModules = ref(false);
@@ -122,7 +129,7 @@ function pick(selected: File | null): void {
 }
 
 function begin(): void {
-    start({ passScore: passScore.value, lockModules: lockModules.value });
+    start({ pass_score: passScore.value, lock_modules: lockModules.value });
 }
 
 async function confirmAndDiscard(): Promise<void> {

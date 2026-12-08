@@ -6,12 +6,12 @@ use App\Enums\MaterialType;
 use App\Enums\QuestionType;
 use App\Enums\VideoStatus;
 use App\Models\Course;
+use App\Models\Material;
 use App\Models\Module;
 use App\Models\Test;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -102,7 +102,7 @@ class CourseImportService
 
         $course = Course::query()->create([
             'title' => $title,
-            'slug' => $this->generateUniqueSlug($title),
+            'slug' => Course::uniqueSlug($title),
             'is_published' => false,
             'sequential_modules' => $lockModules,
             'created_by_user_id' => $creator?->getKey(),
@@ -170,10 +170,7 @@ class CourseImportService
                 'video_status' => $type === MaterialType::Video ? VideoStatus::Pending : null,
             ]);
 
-            $storedName = $type === MaterialType::Video
-                ? 'source.'.strtolower(pathinfo($filename, PATHINFO_EXTENSION))
-                : 'document.pdf';
-            $storagePath = "courses/{$course->id}/materials/{$material->id}/{$storedName}";
+            $storagePath = Material::storagePath($course->id, $material->id, $type, pathinfo($filename, PATHINFO_EXTENSION));
             $stream = fopen($filePath, 'rb');
 
             if ($stream === false) {
@@ -273,20 +270,6 @@ class CourseImportService
         }
 
         return in_array(strtolower((string) $answer), ['true', 'igaz', 'yes', 'igen', '1'], true) ? 'true' : 'false';
-    }
-
-    private function generateUniqueSlug(string $title): string
-    {
-        $base = Str::slug($title) ?: 'kurzus';
-        $slug = $base;
-        $counter = 2;
-
-        while (Course::query()->where('slug', $slug)->exists()) {
-            $slug = "{$base}-{$counter}";
-            $counter++;
-        }
-
-        return $slug;
     }
 
     private function findTestFile(string $dir): ?string

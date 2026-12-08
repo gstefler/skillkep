@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { BookOpen, Upload } from '@lucide/vue';
+import { BookOpen, Plus, Upload } from '@lucide/vue';
 import DataTable from '@/components/DataTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useRole } from '@/composables/useRole';
 import { dashboard } from '@/routes';
-import { index, show } from '@/routes/manage/courses';
+import { create, index, show } from '@/routes/manage/courses';
 import { create as upload } from '@/routes/manage/courses/uploads';
 
 defineOptions({
@@ -40,7 +40,7 @@ defineProps<{
         to: number | null;
         total: number;
     };
-    canUpload: boolean;
+    canCreate: boolean;
 }>();
 
 const { isSuperAdmin, isDistributorAdmin, canManageCompanies } = useRole();
@@ -60,9 +60,12 @@ const { isSuperAdmin, isDistributorAdmin, canManageCompanies } = useRole();
         "
         :meta="`${courses.total} kurzus`"
     >
-        <template v-if="canUpload" #actions>
-            <Button as-child>
+        <template v-if="canCreate" #actions>
+            <Button variant="outline" as-child>
                 <Link :href="upload()"><Upload /> Kurzus feltöltése</Link>
+            </Button>
+            <Button as-child>
+                <Link :href="create()"><Plus /> Kurzus létrehozása</Link>
             </Button>
         </template>
     </PageHeader>
@@ -72,22 +75,27 @@ const { isSuperAdmin, isDistributorAdmin, canManageCompanies } = useRole();
         :icon="BookOpen"
         :title="
             isSuperAdmin
-                ? 'Még nincs feltöltött kurzus'
+                ? 'Még nincs kurzus'
                 : isDistributorAdmin
                   ? 'A kínálata még üres'
                   : 'A cégéhez még nincs kurzus rendelve'
         "
         :description="
             isSuperAdmin
-                ? 'Töltse fel az első kurzust ZIP-fájlként.'
+                ? 'Hozza létre az első kurzust itt a felületen, vagy töltse fel ZIP-fájlként.'
                 : isDistributorAdmin
                   ? 'Amint a szolgáltató kurzust tesz a kínálatába, itt jelenik meg.'
                   : 'Amint kurzust rendelnek a cégéhez, itt jelenik meg.'
         "
     >
-        <Button v-if="canUpload" as-child>
-            <Link :href="upload()"><Upload /> Kurzus feltöltése</Link>
-        </Button>
+        <template v-if="canCreate">
+            <Button as-child>
+                <Link :href="create()"><Plus /> Kurzus létrehozása</Link>
+            </Button>
+            <Button variant="outline" as-child>
+                <Link :href="upload()"><Upload /> Kurzus feltöltése</Link>
+            </Button>
+        </template>
     </EmptyState>
 
     <template v-else>
@@ -100,7 +108,7 @@ const { isSuperAdmin, isDistributorAdmin, canManageCompanies } = useRole();
                     <th v-if="isSuperAdmin" class="is-num">Disztribútorok</th>
                     <th v-if="canManageCompanies" class="is-num">Cégek</th>
                     <th class="is-num">Beiratkozott tanulók</th>
-                    <th>Feltöltve</th>
+                    <th>Létrehozva</th>
                 </tr>
             </thead>
             <tbody>

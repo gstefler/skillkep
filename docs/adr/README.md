@@ -16,3 +16,4 @@ Short, numbered records of the decisions that shape Skill K.E.P. Each one has Co
 | 0006 | [Company subdomains](0006-company-subdomains.md)           | Proposed |
 | 0007 | [Course access](0007-course-access.md)                     | Accepted |
 | 0008 | [Distributors](0008-distributors.md)                       | Accepted |
+| 0009 | [Course authoring in the app](0009-course-authoring.md)    | Accepted |

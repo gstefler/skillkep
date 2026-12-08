@@ -146,7 +146,7 @@ class CourseAccessTest extends TestCase
                 ->component('manage/courses/Index')
                 ->has('courses.data', 1)
                 ->where('courses.data.0.id', $visible->id)
-                ->where('canUpload', false));
+                ->where('canCreate', false));
 
         $this->actingAs($admin)->get(route('manage.courses.show', $hidden))->assertForbidden();
         $this->actingAs($admin)->get(route('manage.courses.show', $visible))

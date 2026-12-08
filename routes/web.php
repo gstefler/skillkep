@@ -72,7 +72,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('manage.courses.companies.update');
     });
 
-    // Superadmin only: distributors, course upload and course administration.
+    // Superadmin only: distributors, course upload, authoring and administration.
     Route::middleware('superadmin')->group(function () {
         Route::resource('distributors', DistributorController::class);
 
@@ -87,15 +87,45 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('course-uploads/{upload}/complete', [Manage\CourseUploadController::class, 'complete'])->name('courses.uploads.complete');
             Route::delete('course-uploads/{upload}', [Manage\CourseUploadController::class, 'destroy'])->name('courses.uploads.destroy');
 
+            // Course authoring (ADR-0009). The controllers check CoursePolicy::create
+            // and ::edit, so opening authoring up to other admins later means
+            // widening those abilities and moving these routes.
+            Route::get('courses/create', [Manage\CourseController::class, 'create'])->name('courses.create');
+            Route::post('courses', [Manage\CourseController::class, 'store'])->name('courses.store');
+            Route::get('courses/{course}/edit', [Manage\CourseController::class, 'edit'])->name('courses.edit');
             Route::patch('courses/{course}', [Manage\CourseController::class, 'update'])->name('courses.update');
-            Route::delete('courses/{course}', [Manage\CourseController::class, 'destroy'])->name('courses.destroy');
-            Route::patch('courses/{course}/publish', [Manage\CourseController::class, 'publish'])->name('courses.publish');
             Route::patch('courses/{course}/sequential-modules', [Manage\CourseController::class, 'sequentialModules'])
                 ->name('courses.sequential-modules');
-            Route::put('courses/{course}/distributors', [Manage\CourseAccessController::class, 'distributors'])
-                ->name('courses.distributors.update');
+
+            Route::post('courses/{course}/modules', [Manage\ModuleController::class, 'store'])->name('courses.modules.store');
+            Route::put('courses/{course}/module-order', [Manage\ModuleController::class, 'order'])->name('courses.modules.order');
+            Route::get('modules/{module}/edit', [Manage\ModuleController::class, 'edit'])->name('modules.edit');
+            Route::patch('modules/{module}', [Manage\ModuleController::class, 'update'])->name('modules.update');
+            Route::delete('modules/{module}', [Manage\ModuleController::class, 'destroy'])->name('modules.destroy');
+
+            Route::post('modules/{module}/material-uploads', [Manage\MaterialUploadController::class, 'store'])
+                ->name('modules.material-uploads.store');
+            Route::put('modules/{module}/material-order', [Manage\MaterialController::class, 'order'])
+                ->name('modules.materials.order');
+            Route::patch('materials/{material}', [Manage\MaterialController::class, 'update'])->name('materials.update');
+            Route::delete('materials/{material}', [Manage\MaterialController::class, 'destroy'])->name('materials.destroy');
             Route::post('materials/{material}/transcode', [Manage\MaterialController::class, 'transcode'])
                 ->name('materials.transcode');
+
+            Route::post('modules/{module}/test', [Manage\TestController::class, 'store'])->name('modules.test.store');
+            Route::patch('tests/{test}', [Manage\TestController::class, 'update'])->name('tests.update');
+            Route::delete('tests/{test}', [Manage\TestController::class, 'destroy'])->name('tests.destroy');
+            Route::post('tests/{test}/questions', [Manage\QuestionController::class, 'store'])->name('tests.questions.store');
+            Route::put('tests/{test}/question-order', [Manage\QuestionController::class, 'order'])
+                ->name('tests.questions.order');
+            Route::put('questions/{question}', [Manage\QuestionController::class, 'update'])->name('questions.update');
+            Route::delete('questions/{question}', [Manage\QuestionController::class, 'destroy'])->name('questions.destroy');
+
+            // Publishing, deletion and catalogue placement stay with the superadmin.
+            Route::delete('courses/{course}', [Manage\CourseController::class, 'destroy'])->name('courses.destroy');
+            Route::patch('courses/{course}/publish', [Manage\CourseController::class, 'publish'])->name('courses.publish');
+            Route::put('courses/{course}/distributors', [Manage\CourseAccessController::class, 'distributors'])
+                ->name('courses.distributors.update');
         });
     });
 });

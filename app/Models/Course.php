@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -160,6 +161,21 @@ class Course extends Model
     public function isInCatalogueOf(?int $distributorId): bool
     {
         return $distributorId !== null && $this->distributors()->whereKey($distributorId)->exists();
+    }
+
+    /** A slug made from the title that no other course uses yet. */
+    public static function uniqueSlug(string $title): string
+    {
+        $base = Str::slug($title) ?: 'kurzus';
+        $slug = $base;
+        $counter = 2;
+
+        while (self::query()->where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
     }
 
     /** Remove the stored PDFs, source videos, keys and HLS output. */

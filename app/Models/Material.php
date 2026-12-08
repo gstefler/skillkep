@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -63,6 +64,32 @@ class Material extends Model
     public function isPlayable(): bool
     {
         return $this->isVideo() && $this->video_status === VideoStatus::Ready && $this->hls_directory !== null;
+    }
+
+    /**
+     * Storage path of a new file for this material, by type: the PDF, or the
+     * source video keeping its own extension.
+     */
+    public static function storagePath(int $courseId, int $materialId, MaterialType $type, string $extension): string
+    {
+        $name = $type === MaterialType::Video ? 'source.'.strtolower($extension) : 'document.pdf';
+
+        return "courses/{$courseId}/materials/{$materialId}/{$name}";
+    }
+
+    /** Remove the stored file, the key and playlist, and the HLS segments. */
+    public function deleteFiles(): void
+    {
+        if ($this->hls_directory !== null) {
+            Storage::disk('hls')->deleteDirectory($this->hls_directory);
+        }
+
+        // Only ever the material's own directory, never a parent of it.
+        $directory = dirname($this->path);
+
+        if (preg_match('#^courses/\d+/materials/[^/]+$#', $directory) === 1) {
+            Storage::disk('local')->deleteDirectory($directory);
+        }
     }
 
     /** Private directory (local disk) for the key and the playlist template. */
