@@ -5,6 +5,8 @@ use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use App\Http\Middleware\EnsureUserManagesCompanies;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolvePortal;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,7 +32,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'superadmin' => EnsureUserIsSuperAdmin::class,
         ]);
 
+        // The login address must be known before `auth` sends a guest to its
+        // login page (and the priority list would otherwise run `auth` first).
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ResolvePortal::class);
+
         $middleware->web(append: [
+            // Before anything that reads the user or renders a page.
+            ResolvePortal::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

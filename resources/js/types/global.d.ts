@@ -1,5 +1,5 @@
 import type { Directive } from 'vue';
-import type { Auth, GeneratedPassword } from '@/types/auth';
+import type { Auth, GeneratedPassword, Portal } from '@/types/auth';
 import type { FlashToast } from '@/types/ui';
 
 // Extend ImportMeta interface for Vite...
@@ -24,6 +24,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            portal: Portal | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

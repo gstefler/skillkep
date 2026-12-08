@@ -30,13 +30,14 @@ class AdminUserController extends Controller
 
         $admins = User::query()
             ->visibleAdminsFor($actor)
-            ->with(['company:id,name', 'distributor:id,name'])
+            ->with(['company:id,name,login_method', 'distributor:id,name'])
             ->orderBy('name')
             ->paginate(20)
             ->through(fn (User $admin) => [
                 'id' => $admin->id,
                 'name' => $admin->name,
                 'email' => $admin->email,
+                'uses_password' => $admin->usesPassword(),
                 'role' => $admin->role->toOption(),
                 'company' => $admin->company?->only(['id', 'name']),
                 'distributor' => $admin->distributor?->only(['id', 'name']),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
+import { LogIn } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -8,20 +9,33 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { redirect as companyLoginRedirect } from '@/routes/company-login';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
+import type { LoginMethod } from '@/types';
 
-defineOptions({
-    layout: {
-        title: 'Bejelentkezés',
-        description: 'Adja meg e-mail-címét és jelszavát a belépéshez.',
-    },
-});
-
-defineProps<{
+const props = defineProps<{
     status?: string;
+    error?: string | null;
     canResetPassword: boolean;
+    /** The login method of this address (ADR-0005, ADR-0006). */
+    loginMethod: LoginMethod | null;
+    loginMethodLabel: string | null;
+    /** The company name, or the admin / partner portal's name. */
+    organisation: string | null;
 }>();
+
+const usesProvider =
+    props.loginMethod === 'microsoft' || props.loginMethod === 'google';
+
+setLayoutProps({
+    title: props.organisation
+        ? `Bejelentkezés – ${props.organisation}`
+        : 'Bejelentkezés',
+    description: usesProvider
+        ? `Lépjen be a céges ${props.loginMethodLabel} fiókjával.`
+        : 'Adja meg e-mail-címét és jelszavát a belépéshez.',
+});
 </script>
 
 <template>
@@ -34,7 +48,29 @@ defineProps<{
         {{ status }}
     </div>
 
+    <div
+        v-if="error"
+        role="alert"
+        class="mb-4 rounded-md border border-destructive-border bg-destructive-subtle px-3 py-2 text-sm font-medium text-destructive"
+    >
+        {{ error }}
+    </div>
+
+    <div v-if="usesProvider" class="flex flex-col gap-4">
+        <Button as-child class="w-full" data-test="provider-login-button">
+            <a :href="companyLoginRedirect().url">
+                <LogIn />
+                Belépés {{ loginMethodLabel }} fiókkal
+            </a>
+        </Button>
+        <p class="text-xs text-muted-foreground">
+            Csak a cég által felvett felhasználók léphetnek be. Ha nem sikerül,
+            forduljon a cég adminisztrátorához.
+        </p>
+    </div>
+
     <Form
+        v-else
         v-bind="store.form()"
         :reset-on-success="['password']"
         v-slot="{ errors, processing }"

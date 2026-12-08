@@ -27,6 +27,7 @@ type Learner = {
     id: number;
     name: string;
     email: string;
+    uses_password: boolean;
     company: { id: number; name: string } | null;
     created_at: string;
 };
@@ -135,6 +136,7 @@ const search = useDebounceFn(() => {
                     <td>
                         <div class="flex justify-end gap-1">
                             <ConfirmAction
+                                v-if="learner.uses_password"
                                 :title="`${learner.name} jelszavának visszaállítása`"
                                 description="Új ideiglenes jelszó készül, amelyet e-mailben is megkap. A régi jelszó azonnal érvénytelen lesz."
                                 confirm-label="Jelszó visszaállítása"

@@ -2,7 +2,24 @@
 # copy of this file; update it there too when you change it here.
 # PostgreSQL, Redis and Mailpit are separate Dokploy services on the same
 # dokploy-network; their hosts and passwords come from the Dokploy env (.env).
-# Domains (Traefik, TLS) are attached to the `app` service in Dokploy.
+# Login addresses (ADR-0006): the bare domain and every *.skillkep.eu
+# subdomain go to `app` through the labels below. Dokploy's domain UI only
+# makes exact Host() rules, so the catch-all router is defined here, with the
+# lowest priority so that the services with their own hosts (mailpit,
+# manage67, …) keep winning. The wildcard certificate needs a DNS-challenge
+# resolver in Traefik's static config (Dokploy › Web Server › Traefik):
+#
+#   certificatesResolvers:
+#     letsencrypt-dns:
+#       acme:
+#         email: <admin email>
+#         storage: /etc/dokploy/traefik/dynamic/acme-dns.json
+#         dnsChallenge:
+#           provider: cloudflare
+#           resolvers: ['1.1.1.1:53', '1.0.0.1:53']
+#
+# and CF_DNS_API_TOKEN (Cloudflare token: Zone.DNS edit + Zone read on
+# skillkep.eu only) in Traefik's environment variables.
 
 x-app: &app
     image: ghcr.io/gstefler/skillkep:${IMAGE_TAG:-latest}
@@ -27,6 +44,22 @@ services:
 
     app:
         <<: *app
+        labels:
+            - traefik.enable=true
+            - traefik.docker.network=dokploy-network
+            - traefik.http.services.skillkep-portals.loadbalancer.server.port=8080
+            - 'traefik.http.routers.skillkep-portals.rule=Host(`skillkep.eu`) || HostRegexp(`^[a-z0-9-]+\.skillkep\.eu$$`)'
+            - traefik.http.routers.skillkep-portals.priority=1
+            - traefik.http.routers.skillkep-portals.entrypoints=websecure
+            - traefik.http.routers.skillkep-portals.service=skillkep-portals
+            - traefik.http.routers.skillkep-portals.tls.certresolver=letsencrypt-dns
+            - traefik.http.routers.skillkep-portals.tls.domains[0].main=skillkep.eu
+            - traefik.http.routers.skillkep-portals.tls.domains[0].sans=*.skillkep.eu
+            - 'traefik.http.routers.skillkep-portals-http.rule=Host(`skillkep.eu`) || HostRegexp(`^[a-z0-9-]+\.skillkep\.eu$$`)'
+            - traefik.http.routers.skillkep-portals-http.priority=1
+            - traefik.http.routers.skillkep-portals-http.entrypoints=web
+            - traefik.http.routers.skillkep-portals-http.middlewares=redirect-to-https@file
+            - traefik.http.routers.skillkep-portals-http.service=skillkep-portals
         healthcheck:
             test: ['CMD', 'curl', '-fsS', 'http://localhost:8080/up']
             interval: 15s

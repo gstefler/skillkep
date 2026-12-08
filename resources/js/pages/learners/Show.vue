@@ -24,6 +24,7 @@ const props = defineProps<{
         id: number;
         name: string;
         email: string;
+        uses_password: boolean;
         company: { id: number; name: string } | null;
         created_by: string | null;
         created_at: string;
@@ -54,6 +55,7 @@ const { canManageCompanies } = useRole();
     <PageHeader :title="learner.name" :description="learner.email">
         <template #actions>
             <ConfirmAction
+                v-if="learner.uses_password"
                 :title="`${learner.name} jelszavának visszaállítása`"
                 description="Új ideiglenes jelszó készül, amelyet e-mailben is megkap. A régi jelszó azonnal érvénytelen lesz."
                 confirm-label="Jelszó visszaállítása"

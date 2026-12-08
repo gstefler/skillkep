@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AttemptController;
+use App\Http\Controllers\Auth\CompanyLoginController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DistributorController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LearnerController;
 use App\Http\Controllers\Manage;
 use App\Http\Controllers\MaterialController;
@@ -13,9 +15,21 @@ use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
-// Every page requires login: "/" goes to the dashboard, and the auth
-// middleware sends guests on to the login page.
-Route::redirect('/', '/dashboard')->name('home');
+// Every page requires login: on a login address "/" goes to the dashboard,
+// and the auth middleware sends guests on to the login page. The bare domain
+// only shows a pointer to the company addresses (ADR-0006).
+Route::get('/', HomeController::class)->name('home');
+
+// Microsoft 365 / Google login of a company (ADR-0005). The callback is the
+// one redirect URI registered with the providers, on the bare domain; the
+// other two run on the company's subdomain.
+Route::get('auth/{provider}/callback', [CompanyLoginController::class, 'callback'])
+    ->whereIn('provider', ['microsoft', 'google'])
+    ->name('company-login.callback');
+Route::middleware('guest')->group(function () {
+    Route::get('auth/redirect', [CompanyLoginController::class, 'redirect'])->name('company-login.redirect');
+    Route::get('auth/complete', [CompanyLoginController::class, 'complete'])->name('company-login.complete');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Admins get stats here; learners are sent on to their course list.

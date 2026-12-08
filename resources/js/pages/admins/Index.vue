@@ -29,6 +29,7 @@ type Admin = {
     id: number;
     name: string;
     email: string;
+    uses_password: boolean;
     role: { value: Exclude<UserRole, 'learner'>; label: string };
     company: { id: number; name: string } | null;
     distributor: { id: number; name: string } | null;
@@ -132,6 +133,7 @@ const roleBadge = {
                             class="flex justify-end gap-1"
                         >
                             <ConfirmAction
+                                v-if="admin.uses_password"
                                 :title="`${admin.name} jelszavának visszaállítása`"
                                 description="Új ideiglenes jelszó készül, amelyet e-mailben is megkap. A régi jelszó azonnal érvénytelen lesz."
                                 confirm-label="Jelszó visszaállítása"

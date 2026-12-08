@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Portal;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -40,7 +41,10 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                // Microsoft 365 / Google users have no password to change.
+                'usesPassword' => $request->user()?->usesPassword() ?? false,
             ],
+            'portal' => app()->bound(Portal::class) ? app(Portal::class)->toArray() : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

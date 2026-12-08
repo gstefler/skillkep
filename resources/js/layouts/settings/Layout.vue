@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -10,20 +11,22 @@ import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
+const page = usePage();
+
+// Microsoft 365 / Google users have no password, so no security page either.
+const sidebarNavItems = computed<NavItem[]>(() => [
     {
         title: 'Profil',
         href: editProfile(),
     },
-    {
-        title: 'Biztonság',
-        href: editSecurity(),
-    },
+    ...(page.props.auth.usesPassword
+        ? [{ title: 'Biztonság', href: editSecurity() }]
+        : []),
     {
         title: 'Megjelenés',
         href: editAppearance(),
     },
-];
+]);
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>

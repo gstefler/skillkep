@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import CompanyLoginFields from '@/components/CompanyLoginFields.vue';
 import OrganisationForm from '@/components/OrganisationForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { dashboard } from '@/routes';
 import { create, index, store } from '@/routes/companies';
+import type { LoginMethod } from '@/types';
 
 defineOptions({
     layout: {
@@ -20,6 +22,8 @@ defineOptions({
 defineProps<{
     distributors: { id: number; name: string }[];
     selectedDistributorId: number | null;
+    loginMethods: { value: LoginMethod; label: string; available: boolean }[];
+    domain: string;
 }>();
 </script>
 
@@ -37,5 +41,13 @@ defineProps<{
         :selected-distributor-id="selectedDistributorId"
         submit-label="Cég felvétele"
         :cancel-href="index().url"
-    />
+    >
+        <template #extra="{ errors }">
+            <CompanyLoginFields
+                :errors="errors"
+                :domain="domain"
+                :login-methods="loginMethods"
+            />
+        </template>
+    </OrganisationForm>
 </template>

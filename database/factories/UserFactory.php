@@ -31,6 +31,8 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'role' => UserRole::Learner,
+            // Every learner belongs to a company, whose address they sign in at.
+            'company_id' => Company::factory(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
@@ -59,12 +61,13 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'role' => UserRole::DistributorAdmin,
             'distributor_id' => $distributor ?? Distributor::factory(),
+            'company_id' => null,
         ]);
     }
 
     public function superAdmin(): static
     {
-        return $this->state(fn (array $attributes) => ['role' => UserRole::SuperAdmin]);
+        return $this->state(fn (array $attributes) => ['role' => UserRole::SuperAdmin, 'company_id' => null]);
     }
 
     /**

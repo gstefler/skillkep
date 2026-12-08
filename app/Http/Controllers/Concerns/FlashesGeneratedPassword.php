@@ -7,9 +7,16 @@ use Inertia\Inertia;
 
 trait FlashesGeneratedPassword
 {
-    /** Show the one-time password banner on the next page. */
-    protected function flashGeneratedPassword(User $user, string $password): void
+    /**
+     * Show the one-time password banner on the next page. Microsoft 365 /
+     * Google users have no password to show.
+     */
+    protected function flashGeneratedPassword(User $user, ?string $password): void
     {
+        if ($password === null) {
+            return;
+        }
+
         Inertia::flash('generatedPassword', [
             'name' => $user->name,
             'email' => $user->email,

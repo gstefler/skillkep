@@ -15,6 +15,7 @@ class PasswordResetController extends Controller
     public function store(User $user, UserProvisioningService $provisioner): RedirectResponse
     {
         Gate::authorize('manage', $user);
+        abort_unless($user->usesPassword(), 422, 'Ez a felhasználó a céges Microsoft 365 / Google fiókjával lép be.');
 
         $this->flashGeneratedPassword($user, $provisioner->resetPassword($user));
         $this->flashToast("{$user->name} jelszava visszaállítva.");

@@ -28,6 +28,8 @@ type Company = {
     email: string;
     vat_id: string | null;
     phone: string | null;
+    login_url: string;
+    login_method: string;
     distributor: { id: number; name: string };
     learners_count: number;
     admins_count: number;
@@ -135,6 +137,9 @@ const createHref = () =>
                             class="text-link hover:underline"
                             >{{ company.name }}</Link
                         >
+                        <div class="font-mono text-xs font-normal text-subtle">
+                            {{ company.login_url }} · {{ company.login_method }}
+                        </div>
                     </td>
                     <td v-if="isSuperAdmin">
                         <Link

@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 // Shared by the company and distributor create/edit pages. A company also
-// gets a distributor picker when the user may choose one (superadmin).
+// gets a distributor picker when the user may choose one (superadmin), and
+// its login settings through the `extra` slot.
 withDefaults(
     defineProps<{
         form: { action: string; method: 'get' | 'post' };
@@ -119,6 +120,8 @@ withDefaults(
                 <InputError :message="errors.phone" />
             </div>
         </div>
+
+        <slot name="extra" :errors="errors" />
 
         <div class="flex items-center gap-3">
             <Button type="submit" :disabled="processing">{{
