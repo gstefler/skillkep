@@ -110,6 +110,7 @@ class ModuleController extends Controller
             'unfinishedUploads' => $unfinishedUploads,
             'chunkSize' => CourseUpload::CHUNK_SIZE,
             'maxSize' => CourseUpload::MAX_SIZE,
+            'canImportTests' => $request->user()->can('importTests', $course),
             'test' => $module->test ? [
                 'id' => $module->test->id,
                 'title' => $module->test->title,

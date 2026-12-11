@@ -18,6 +18,7 @@ import ConfirmAction from '@/components/ConfirmAction.vue';
 import MaterialUploader from '@/components/course-editor/MaterialUploader.vue';
 import QuestionDialog from '@/components/course-editor/QuestionDialog.vue';
 import ReorderButtons from '@/components/course-editor/ReorderButtons.vue';
+import TestJsonImport from '@/components/course-editor/TestJsonImport.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
@@ -104,6 +105,8 @@ const props = defineProps<{
     }[];
     chunkSize: number;
     maxSize: number;
+    /** JSON test import: superadmins only. */
+    canImportTests: boolean;
     test: ModuleTest | null;
 }>();
 
@@ -491,6 +494,11 @@ function answerSummary(question: EditableQuestion): string {
                 "
                 ><Plus /> Teszt létrehozása</Button
             >
+            <TestJsonImport
+                v-if="canImportTests"
+                :module-id="module.id"
+                :has-questions="false"
+            />
         </EmptyState>
 
         <template v-else>
@@ -604,9 +612,16 @@ function answerSummary(question: EditableQuestion): string {
                         {{ totalPoints }} pont)</span
                     >
                 </h3>
-                <Button @click="openQuestion(null)"
-                    ><Plus /> Kérdés hozzáadása</Button
-                >
+                <div class="flex flex-wrap gap-2">
+                    <TestJsonImport
+                        v-if="canImportTests"
+                        :module-id="module.id"
+                        :has-questions="test.questions.length > 0"
+                    />
+                    <Button @click="openQuestion(null)"
+                        ><Plus /> Kérdés hozzáadása</Button
+                    >
+                </div>
             </div>
 
             <Alert v-if="test.questions.length === 0" variant="warning">

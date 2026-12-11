@@ -74,6 +74,15 @@ class CoursePolicy
         return $user->isSuperAdmin();
     }
 
+    /**
+     * Import a module's test questions from a JSON file: superadmins only,
+     * even if authoring is opened up to other admins later.
+     */
+    public function importTests(User $user, Course $course): bool
+    {
+        return $user->isSuperAdmin() && $this->edit($user, $course);
+    }
+
     /** Publish, delete, and put in distributor catalogues: superadmins only. */
     public function administer(User $user, Course $course): bool
     {

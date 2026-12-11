@@ -113,6 +113,7 @@ class CourseController extends Controller
                 'title' => $course->title,
                 'slug' => $course->slug,
                 'description' => $course->description,
+                'image_url' => $course->imageUrl(),
                 'is_published' => $course->is_published,
                 'sequential_modules' => $course->sequential_modules,
             ],

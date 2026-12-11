@@ -108,6 +108,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('courses', [Manage\CourseController::class, 'store'])->name('courses.store');
             Route::get('courses/{course}/edit', [Manage\CourseController::class, 'edit'])->name('courses.edit');
             Route::patch('courses/{course}', [Manage\CourseController::class, 'update'])->name('courses.update');
+            Route::post('courses/{course}/image', [Manage\CourseImageController::class, 'store'])->name('courses.image.store');
+            Route::delete('courses/{course}/image', [Manage\CourseImageController::class, 'destroy'])->name('courses.image.destroy');
             Route::patch('courses/{course}/sequential-modules', [Manage\CourseController::class, 'sequentialModules'])
                 ->name('courses.sequential-modules');
 
@@ -127,6 +129,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->name('materials.transcode');
 
             Route::post('modules/{module}/test', [Manage\TestController::class, 'store'])->name('modules.test.store');
+            Route::post('modules/{module}/test-import', [Manage\TestImportController::class, 'store'])->name('modules.test-import.store');
             Route::patch('tests/{test}', [Manage\TestController::class, 'update'])->name('tests.update');
             Route::delete('tests/{test}', [Manage\TestController::class, 'destroy'])->name('tests.destroy');
             Route::post('tests/{test}/questions', [Manage\QuestionController::class, 'store'])->name('tests.questions.store');

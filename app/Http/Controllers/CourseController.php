@@ -32,6 +32,7 @@ class CourseController extends Controller
                     'slug' => $course->slug,
                     'title' => $course->title,
                     'description' => $course->description,
+                    'image_url' => $course->imageUrl(),
                     'modules_count' => $course->modules_count,
                     'tests_count' => $progress->testCount(),
                     'passed_count' => $progress->passedCount(),

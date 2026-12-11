@@ -14,6 +14,7 @@ import {
 } from '@lucide/vue';
 import { ref } from 'vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
+import CourseImageField from '@/components/course-editor/CourseImageField.vue';
 import ReorderButtons from '@/components/course-editor/ReorderButtons.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
@@ -57,6 +58,7 @@ const props = defineProps<{
         title: string;
         slug: string;
         description: string | null;
+        image_url: string | null;
         is_published: boolean;
         sequential_modules: boolean;
     };
@@ -184,6 +186,10 @@ function toggleSequential(): void {
             Sorrendben teljesítendő modulok (a következő modul az előző teszt
             teljesítése után nyílik meg)
         </label>
+        <CourseImageField
+            :course-id="course.id"
+            :image-url="course.image_url"
+        />
     </section>
 
     <!-- Modules -->
