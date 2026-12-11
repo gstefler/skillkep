@@ -3,12 +3,10 @@
 namespace App\Services;
 
 use App\Enums\MaterialType;
-use App\Enums\QuestionType;
 use App\Enums\VideoStatus;
 use App\Models\Course;
 use App\Models\Material;
 use App\Models\Module;
-use App\Models\Test;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +30,8 @@ class CourseImportService
     public int $questionCount = 0;
 
     public int $moduleCount = 0;
+
+    public function __construct(private TestJsonImporter $tests) {}
 
     /**
      * @param  (Closure(int, int): void)|null  $onProgress  Called after each module with (modules done, modules total).
@@ -203,73 +203,7 @@ class CourseImportService
             'pass_score' => $passScore,
         ]);
 
-        foreach (array_values($items) as $index => $item) {
-            if (is_array($item)) {
-                $this->loadQuestion($test, $item, $index + 1);
-            }
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $item
-     */
-    private function loadQuestion(Test $test, array $item, int $order): void
-    {
-        $type = QuestionType::tryFrom((string) ($item['type'] ?? ''));
-
-        if ($type === null) {
-            return;
-        }
-
-        $correctAnswer = match ($type) {
-            QuestionType::TrueFalse => $this->normaliseTrueFalse($item['answer'] ?? false),
-            QuestionType::Write => (string) ($item['answer'] ?? ''),
-            default => null,
-        };
-
-        $question = $test->questions()->create([
-            'type' => $type,
-            'prompt' => (string) ($item['prompt'] ?? $item['question'] ?? ''),
-            'points' => (int) ($item['points'] ?? 1),
-            'order' => $order,
-            'correct_answer' => $correctAnswer,
-        ]);
-
-        if ($type === QuestionType::SelectOne || $type === QuestionType::SelectMultiple) {
-            $correctAnswers = array_map('strval', (array) ($item['answer'] ?? []));
-
-            foreach (array_values((array) ($item['options'] ?? [])) as $optionIndex => $label) {
-                $question->options()->create([
-                    'label' => (string) $label,
-                    'is_correct' => in_array((string) $label, $correctAnswers, true),
-                    'order' => $optionIndex + 1,
-                ]);
-            }
-        } elseif ($type === QuestionType::Pair) {
-            foreach (array_values((array) ($item['pairs'] ?? [])) as $optionIndex => $pair) {
-                [$label, $match] = is_array($pair)
-                    ? [(string) ($pair['key'] ?? ''), (string) ($pair['value'] ?? '')]
-                    : [(string) $optionIndex, (string) $pair];
-
-                $question->options()->create([
-                    'label' => $label,
-                    'match' => $match,
-                    'is_correct' => false,
-                    'order' => $optionIndex + 1,
-                ]);
-            }
-        }
-
-        $this->questionCount++;
-    }
-
-    private function normaliseTrueFalse(mixed $answer): string
-    {
-        if (is_bool($answer)) {
-            return $answer ? 'true' : 'false';
-        }
-
-        return in_array(strtolower((string) $answer), ['true', 'igaz', 'yes', 'igen', '1'], true) ? 'true' : 'false';
+        $this->questionCount += $this->tests->import($test, $items);
     }
 
     private function findTestFile(string $dir): ?string

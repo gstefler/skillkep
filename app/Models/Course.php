@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
  * @property string $title
  * @property string $slug
  * @property string|null $description
+ * @property string|null $image_path Cover image on the `public` disk.
  * @property bool $is_published
  * @property bool $sequential_modules
  * @property int|null $created_by_user_id
@@ -28,7 +29,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $updated_at
  * @property-read Enrollment|null $pivot Set when loaded through a user's enrolments.
  */
-#[Fillable(['title', 'slug', 'description', 'is_published', 'sequential_modules', 'created_by_user_id'])]
+#[Fillable(['title', 'slug', 'description', 'image_path', 'is_published', 'sequential_modules', 'created_by_user_id'])]
 class Course extends Model
 {
     /** @use HasFactory<CourseFactory> */
@@ -178,9 +179,19 @@ class Course extends Model
         return $slug;
     }
 
-    /** Remove the stored PDFs, source videos, keys and HLS output. */
+    /** The cover image's URL, root-relative so it loads on every login address. */
+    public function imageUrl(): ?string
+    {
+        return $this->image_path === null ? null : Storage::disk('public')->url($this->image_path);
+    }
+
+    /** Remove the stored PDFs, source videos, keys, HLS output and cover image. */
     public function deleteFiles(): void
     {
+        if ($this->image_path !== null) {
+            Storage::disk('public')->delete($this->image_path);
+        }
+
         foreach ($this->materials()->whereNotNull('hls_directory')->pluck('hls_directory') as $directory) {
             Storage::disk('hls')->deleteDirectory($directory);
         }
