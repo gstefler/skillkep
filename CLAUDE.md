@@ -33,6 +33,7 @@ A corporate learning portal (LMS) for Hungarian companies, with separate views f
 
 ```
 docs/adr/                Architecture decision records (see "Architecture decisions")
+docs/guides/             Setup guides (Hungarian): Microsoft 365 and Google Workspace login
 design-system/           Framework-agnostic design system v1 (source of truth for the look)
   css/tokens.css         Primitive scales, semantic --kep-* tokens, dark theme, density, reduced motion
   css/components.css     .kep-* component classes (@layer components)
