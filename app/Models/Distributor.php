@@ -20,19 +20,46 @@ use Illuminate\Support\Carbon;
  * @property string $email
  * @property string|null $vat_id
  * @property string|null $phone
+ * @property string $discount_percent General discount on list prices (ADR-0010).
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'vat_id', 'phone'])]
+#[Fillable(['name', 'email', 'vat_id', 'phone', 'discount_percent'])]
 class Distributor extends Model
 {
     /** @use HasFactory<DistributorFactory> */
     use HasFactory;
 
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'discount_percent' => 'decimal:2',
+        ];
+    }
+
     /** @return HasMany<Company, $this> */
     public function companies(): HasMany
     {
         return $this->hasMany(Company::class);
+    }
+
+    /** @return HasMany<BillingItem, $this> */
+    public function billingItems(): HasMany
+    {
+        return $this->hasMany(BillingItem::class);
+    }
+
+    /**
+     * Courses with a discount of their own, which replaces the general one.
+     *
+     * @return BelongsToMany<Course, $this>
+     */
+    public function courseDiscounts(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'distributor_course_discounts')
+            ->withPivot('discount_percent')
+            ->withTimestamps();
     }
 
     /** @return HasMany<User, $this> */

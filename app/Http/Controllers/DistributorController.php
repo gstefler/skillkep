@@ -104,6 +104,12 @@ class DistributorController extends Controller
             return back();
         }
 
+        if ($distributor->billingItems()->exists()) {
+            $this->flashToast('A disztribútor nem törölhető, mert elszámolási tételek tartoznak hozzá.', 'error');
+
+            return back();
+        }
+
         $distributor->delete();
 
         $this->flashToast("{$distributor->name} törölve.");

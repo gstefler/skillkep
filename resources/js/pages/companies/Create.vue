@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import CompanyLoginFields from '@/components/CompanyLoginFields.vue';
+import CompanyTestField from '@/components/CompanyTestField.vue';
 import OrganisationForm from '@/components/OrganisationForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { dashboard } from '@/routes';
@@ -48,6 +49,7 @@ defineProps<{
                 :domain="domain"
                 :login-methods="loginMethods"
             />
+            <CompanyTestField :errors="errors" />
         </template>
     </OrganisationForm>
 </template>

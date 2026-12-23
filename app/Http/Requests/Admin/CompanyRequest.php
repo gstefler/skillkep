@@ -57,6 +57,8 @@ class CompanyRequest extends FormRequest
             'distributor_id' => $this->user()->isSuperAdmin()
                 ? ['required', 'integer', 'exists:distributors,id']
                 : ['prohibited'],
+            // It takes the company out of billing, so its distributor may not set it.
+            'is_test' => $this->user()->isSuperAdmin() ? ['sometimes', 'boolean'] : ['prohibited'],
             'subdomain' => [
                 'required', 'string', 'max:63',
                 'regex:/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/',

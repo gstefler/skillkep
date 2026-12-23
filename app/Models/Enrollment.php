@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Observers\EnrollmentObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 
@@ -14,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
+#[ObservedBy(EnrollmentObserver::class)]
 class Enrollment extends Pivot
 {
     protected $table = 'course_user';

@@ -29,7 +29,7 @@ class CompanyController extends Controller
 
     private const FIELDS = [
         'id', 'distributor_id', 'name', 'subdomain', 'login_method', 'microsoft_tenant_id', 'google_domain',
-        'email', 'vat_id', 'phone',
+        'email', 'vat_id', 'phone', 'is_test',
     ];
 
     public function __construct(private Portals $portals) {}
@@ -53,6 +53,7 @@ class CompanyController extends Controller
                 'email' => $company->email,
                 'vat_id' => $company->vat_id,
                 'phone' => $company->phone,
+                'is_test' => $company->is_test,
                 'login_url' => $this->portals->companyUrl($company),
                 'login_method' => $company->login_method->label(),
                 'distributor' => $company->distributor->only(['id', 'name']),

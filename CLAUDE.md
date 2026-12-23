@@ -48,7 +48,7 @@ resources/js/
   components/ui/         shadcn-vue components, already restyled to the design system (see below)
   composables/useRole.ts Role checks for the UI (the server enforces the rules)
   components/course-editor/ Course editor parts (MaterialUploader, QuestionDialog, ReorderButtons)
-  pages/                 Inertia pages (Dashboard, auth/*, settings/*, distributors/*, companies/*, admins/*, learners/*, courses/*, manage/courses/*, manage/modules/*)
+  pages/                 Inertia pages (Dashboard, auth/*, settings/*, distributors/*, companies/*, admins/*, learners/*, courses/*, manage/courses/*, manage/modules/*, billing/*)
 routes/web.php           "/" redirects to /dashboard; the auth middleware sends guests to /login
 routes/settings.php      Profile, security, appearance
 ```
@@ -99,6 +99,11 @@ routes/settings.php      Profile, security, appearance
     - Upload: superadmin only, ZIP only, resumable chunked upload (`CourseUpload`, `Manage\CourseUploadController`, client in `composables/useChunkedUpload.ts`: pause/resume, progress, speed, ETA). `ProcessCourseUpload` (queue `imports`) extracts and imports via `CourseImportService`; `course-uploads:prune` runs daily.
     - Video (ADR-0004): `TranscodeVideo` (queue `video`) makes AES-128 HLS with ffmpeg. Key + playlist on the private `local` disk, segments on the `hls` disk (`storage/app/hls`, linked to `public/hls` by `sail artisan storage:link`, URL `HLS_URL`, default `/hls`). `MaterialController` serves the PDF, playlist and key after the access check; `HlsVideo.vue` plays it with hls.js.
     - Jobs are pushed on the default connection's `imports` / `video` lists; the Horizon supervisors of the same names consume them. Locally the `horizon` container (started by `sail up`) runs all three supervisors and the `scheduler` container runs `schedule:work`; after changing job code run `sail artisan horizon:terminate` (Docker restarts it). A plain `sail artisan queue:work` only listens on `default`, so it never picks up imports or videos.
+- **Billing** (ADR-0010), under `/billing` ("Pénzügy" in the sidebar): reports by distributor, company, course and item, settlements, prices and discounts. Superadmin manages; a distributor admin only reads and exports the own data (`BillingItem::visibleTo`, `BillingSettlement::visibleTo`).
+    - `billing_items` holds one row per learner + course, written only by the model observers through `BillingLedger`. Never enrol or unenrol with query-builder writes to `course_user`: they skip the ledger.
+    - `BillingReport` computes every total (screens and exports), `PriceBook` the current price of an open item, `SettlementService` closes (freezes prices) and reopens a period.
+    - `companies.is_test` (superadmin only) leaves a company out of reports and closings: `BillingFilters::apply` always adds `BillingItem::withoutTestCompanies`; company lists on billing pages filter on it too.
+    - Exports: `Services\Billing\Export` (`BillingExports` builds the tables, `DocumentRenderer` writes xlsx with openspout and PDF with dompdf).
 - **Not done yet:**
     - The settings pages (Profile, Security = password change, Appearance) are still in English.
     - Certificates and deadlines.
@@ -120,6 +125,7 @@ Decisions are recorded as ADRs in `docs/adr/` (index in `docs/adr/README.md`). R
 - **0007 Course access (accepted):** a course is made available to companies, and learners are always enrolled one by one, only for courses their company has.
 - **0008 Distributors (accepted):** four roles (superadmin, distributor admin, company admin, learner); every company belongs to one distributor; courses reach companies only through the distributor's catalogue; distributors have no learners and no access to course content.
 - **0009 Course authoring (accepted):** courses are created from scratch or imported from a ZIP, then edited in the app (modules, materials, tests, questions); separate `create`/`edit` abilities (superadmin for now); materials use the chunked upload; edits never rescore submitted attempts.
+- **0010 Distributor billing (accepted, built):** a ledger item per learner and course, central net prices with distributor discounts, periods closed into settlements that freeze prices; superadmin manages, distributor admins read their own.
 
 ## Production
 
