@@ -6,7 +6,9 @@ ARG PHP_IMAGE=dunglas/frankenphp:1-php8.5-bookworm
 
 FROM ${PHP_IMAGE} AS base
 
-RUN install-php-extensions pdo_pgsql redis pcntl zip intl bcmath opcache exif \
+# redis is pinned: 6.4.0 does not compile here (its configure script asks for
+# php_phpser_api.h).
+RUN install-php-extensions pdo_pgsql redis-6.3.0 pcntl zip intl bcmath opcache exif \
     && apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg unzip \
     && rm -rf /var/lib/apt/lists/* \
