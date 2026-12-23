@@ -70,6 +70,8 @@ class CourseController extends Controller
                 'passed' => $progress->passedCount(),
                 'tests' => $progress->testCount(),
                 'completed' => $progress->isCompleted(),
+                // Admins previewing the course get no certificate (ADR-0011).
+                'certificate' => $user->isLearner() && $progress->isCompleted(),
             ],
             'modules' => $course->modules->map(fn (Module $module) => [
                 'id' => $module->id,

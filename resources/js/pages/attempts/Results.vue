@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { CircleCheck, CircleX } from '@lucide/vue';
+import CertificateButton from '@/components/CertificateButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ const props = defineProps<{
     test: { id: number; title: string; pass_score: number };
     course: { slug: string; title: string };
     module: { id: number; title: string };
+    certificate: boolean;
     questions: {
         id: number;
         prompt: string;
@@ -61,6 +63,16 @@ setLayoutProps({
             >
         </AlertDescription>
     </Alert>
+
+    <section
+        v-if="certificate"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-(--kep-card-pad)"
+    >
+        <p class="font-medium">
+            A képzés minden tesztjét teljesítette, letöltheti a tanúsítványát.
+        </p>
+        <CertificateButton :course="course.slug" />
+    </section>
 
     <ol class="grid gap-3">
         <li

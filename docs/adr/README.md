@@ -18,3 +18,4 @@ Short, numbered records of the decisions that shape Skill K.E.P. Each one has Co
 | 0008 | [Distributors](0008-distributors.md)                       | Accepted |
 | 0009 | [Course authoring in the app](0009-course-authoring.md)    | Accepted |
 | 0010 | [Distributor billing](0010-distributor-billing.md)         | Accepted |
+| 0011 | [Certificates](0011-certificates.md)                       | Accepted |
