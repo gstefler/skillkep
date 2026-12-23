@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { CircleCheck, FileText, Lock } from '@lucide/vue';
+import CertificateButton from '@/components/CertificateButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ProgressBar from '@/components/ProgressBar.vue';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +32,7 @@ const props = defineProps<{
         passed: number;
         tests: number;
         completed: boolean;
+        certificate: boolean;
     };
     modules: ModuleRow[];
 }>();
@@ -72,13 +74,19 @@ const percent = (value: number) =>
             :tone="progress.completed ? 'success' : 'primary'"
             label="Haladás a kurzusban"
         />
-        <p
+        <div
             v-if="progress.completed"
-            class="flex items-center gap-2 text-sm font-medium text-success"
+            class="flex flex-wrap items-center justify-between gap-3"
         >
-            <CircleCheck class="size-4" aria-hidden="true" /> Minden tesztet
-            teljesített.
-        </p>
+            <p class="flex items-center gap-2 text-sm font-medium text-success">
+                <CircleCheck class="size-4" aria-hidden="true" /> Minden tesztet
+                teljesített.
+            </p>
+            <CertificateButton
+                v-if="progress.certificate"
+                :course="course.slug"
+            />
+        </div>
     </section>
 
     <section class="grid gap-3" aria-labelledby="course-modules">

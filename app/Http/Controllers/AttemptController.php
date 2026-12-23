@@ -131,8 +131,10 @@ class AttemptController extends Controller
             return to_route('attempts.show', $attempt);
         }
 
-        $test = $attempt->test->load(['questions.options', 'module.course:id,slug,title']);
+        $test = $attempt->test->load(['questions.options', 'module.course']);
         $answers = $attempt->answers()->get()->keyBy('question_id');
+        $course = $test->module->course;
+        $user = $request->user();
 
         return Inertia::render('attempts/Results', [
             'attempt' => [
@@ -146,8 +148,9 @@ class AttemptController extends Controller
                 'title' => $test->title,
                 'pass_score' => $test->pass_score,
             ],
-            'course' => $test->module->course->only(['slug', 'title']),
+            'course' => $course->only(['slug', 'title']),
             'module' => $test->module->only(['id', 'title']),
+            'certificate' => $user->isLearner() && $user->can('view', $course) && CourseProgress::for($course, $user)->isCompleted(),
             'questions' => $test->questions->map(function (Question $question) use ($answers) {
                 /** @var AttemptAnswer|null $answer */
                 $answer = $answers->get($question->id);

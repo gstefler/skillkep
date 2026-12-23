@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\Auth\CompanyLoginController;
 use App\Http\Controllers\Billing;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
@@ -40,6 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // is checked by CoursePolicy::view (ADR-0007).
     Route::get('courses', [CourseController::class, 'index'])->name('courses.index');
     Route::get('courses/{course:slug}', [CourseController::class, 'show'])->name('courses.show');
+    Route::get('courses/{course:slug}/certificate', CertificateController::class)->name('courses.certificate');
     Route::get('courses/{course:slug}/modules/{module}', [ModuleController::class, 'show'])->name('courses.modules.show');
 
     Route::get('materials/{material}/pdf', [MaterialController::class, 'pdf'])->name('materials.pdf');

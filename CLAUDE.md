@@ -104,9 +104,10 @@ routes/settings.php      Profile, security, appearance
     - `BillingReport` computes every total (screens and exports), `PriceBook` the current price of an open item, `SettlementService` closes (freezes prices) and reopens a period.
     - `companies.is_test` (superadmin only) leaves a company out of reports and closings: `BillingFilters::apply` always adds `BillingItem::withoutTestCompanies`; company lists on billing pages filter on it too.
     - Exports: `Services\Billing\Export` (`BillingExports` builds the tables, `DocumentRenderer` writes xlsx with openspout and PDF with dompdf).
+- **Certificates** (ADR-0011): learners download a PDF of a completed course at `/courses/{slug}/certificate` (`Services\Certificates`: `Certificate` reads the attempts, `CertificatePdf` draws `views/exports/certificate` with dompdf and the TTFs in `resources/fonts`). Nothing is stored.
 - **Not done yet:**
     - The settings pages (Profile, Security = password change, Appearance) are still in English.
-    - Certificates and deadlines.
+    - Deadlines.
     - Course authoring for admins other than the superadmin (ADR-0009 says how to open it up).
     - Company branding (logo, colours) on the company's login address.
     - Production switch to the subdomains: Traefik DNS-challenge resolver and `APP_URL=https://skillkep.eu` (see `deploy/compose.production.yml`), Entra and Google OAuth client registration.
@@ -126,6 +127,7 @@ Decisions are recorded as ADRs in `docs/adr/` (index in `docs/adr/README.md`). R
 - **0008 Distributors (accepted):** four roles (superadmin, distributor admin, company admin, learner); every company belongs to one distributor; courses reach companies only through the distributor's catalogue; distributors have no learners and no access to course content.
 - **0009 Course authoring (accepted):** courses are created from scratch or imported from a ZIP, then edited in the app (modules, materials, tests, questions); separate `create`/`edit` abilities (superadmin for now); materials use the chunked upload; edits never rescore submitted attempts.
 - **0010 Distributor billing (accepted, built):** a ledger item per learner and course, central net prices with distributor discounts, periods closed into settlements that freeze prices; superadmin manages, distributor admins read their own.
+- **0011 Certificates (accepted, built):** PDF generated on download for learners who passed every test; nothing stored; the last test is the final exam.
 
 ## Production
 
