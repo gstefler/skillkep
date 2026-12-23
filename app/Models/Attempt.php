@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Observers\AttemptObserver;
 use Database\Factories\AttemptFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +22,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $score
  * @property bool|null $is_passed
  * @property-read Test $test
+ * @property-read User $user
  */
+#[ObservedBy(AttemptObserver::class)]
 #[Fillable(['user_id', 'test_id', 'started_at', 'submitted_at', 'time_limit_expires_at', 'score', 'is_passed'])]
 class Attempt extends Model
 {

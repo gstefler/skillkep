@@ -2,6 +2,7 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import {
     BookOpen,
+    FlaskConical,
     GraduationCap,
     Pencil,
     ShieldCheck,
@@ -43,6 +44,7 @@ const props = defineProps<{
         email: string;
         vat_id: string | null;
         phone: string | null;
+        is_test: boolean;
         login_url: string;
         login_method: string;
         login_method_label: string;
@@ -71,6 +73,9 @@ setLayoutProps({
 
     <PageHeader :title="company.name" :description="company.email">
         <template #actions>
+            <Badge v-if="company.is_test" variant="info"
+                ><FlaskConical /> Teszt cég, nem számlázandó</Badge
+            >
             <Button variant="outline" as-child>
                 <Link :href="edit(company.id)"
                     ><Pencil /> Cég szerkesztése</Link

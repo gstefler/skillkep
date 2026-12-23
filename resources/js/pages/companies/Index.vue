@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Building2, Plus } from '@lucide/vue';
+import { Building2, FlaskConical, Plus } from '@lucide/vue';
 import ConfirmAction from '@/components/ConfirmAction.vue';
 import DataTable from '@/components/DataTable.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PaginationLinks from '@/components/PaginationLinks.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { useRole } from '@/composables/useRole';
@@ -28,6 +29,7 @@ type Company = {
     email: string;
     vat_id: string | null;
     phone: string | null;
+    is_test: boolean;
     login_url: string;
     login_method: string;
     distributor: { id: number; name: string };
@@ -136,6 +138,12 @@ const createHref = () =>
                             :href="show(company.id)"
                             class="text-link hover:underline"
                             >{{ company.name }}</Link
+                        >
+                        <Badge
+                            v-if="company.is_test"
+                            variant="info"
+                            class="ml-2"
+                            ><FlaskConical /> Teszt cég</Badge
                         >
                         <div class="font-mono text-xs font-normal text-subtle">
                             {{ company.login_url }} · {{ company.login_method }}

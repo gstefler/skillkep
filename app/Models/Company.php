@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LoginMethod;
 use App\Enums\UserRole;
+use App\Services\Billing\BillingLedger;
 use Database\Factories\CompanyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,11 +28,12 @@ use Illuminate\Support\Carbon;
  * @property string $email
  * @property string|null $vat_id
  * @property string|null $phone
+ * @property bool $is_test Left out of billing (ADR-0010); set by a superadmin only.
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Distributor $distributor
  */
-#[Fillable(['distributor_id', 'name', 'subdomain', 'login_method', 'microsoft_tenant_id', 'google_domain', 'email', 'vat_id', 'phone'])]
+#[Fillable(['distributor_id', 'name', 'subdomain', 'login_method', 'microsoft_tenant_id', 'google_domain', 'email', 'vat_id', 'phone', 'is_test'])]
 class Company extends Model
 {
     /** @use HasFactory<CompanyFactory> */
@@ -42,7 +44,17 @@ class Company extends Model
     {
         return [
             'login_method' => LoginMethod::class,
+            'is_test' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Company $company): void {
+            if ($company->is_test) {
+                app(BillingLedger::class)->testCompanyDeleted($company);
+            }
+        });
     }
 
     /**

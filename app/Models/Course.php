@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Services\Billing\BillingLedger;
 use Database\Factories\CourseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,12 +25,13 @@ use Illuminate\Support\Str;
  * @property string|null $image_path Cover image on the `public` disk.
  * @property bool $is_published
  * @property bool $sequential_modules
+ * @property int|null $price_net List price per learner, in net forints (ADR-0010).
  * @property int|null $created_by_user_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Enrollment|null $pivot Set when loaded through a user's enrolments.
  */
-#[Fillable(['title', 'slug', 'description', 'image_path', 'is_published', 'sequential_modules', 'created_by_user_id'])]
+#[Fillable(['title', 'slug', 'description', 'image_path', 'is_published', 'sequential_modules', 'price_net', 'created_by_user_id'])]
 class Course extends Model
 {
     /** @use HasFactory<CourseFactory> */
@@ -43,7 +45,14 @@ class Course extends Model
         return [
             'is_published' => 'boolean',
             'sequential_modules' => 'boolean',
+            'price_net' => 'integer',
         ];
+    }
+
+    /** Unsettled billing items keep the price of the deleted course (ADR-0010). */
+    protected static function booted(): void
+    {
+        static::deleting(fn (Course $course) => app(BillingLedger::class)->courseDeleted($course));
     }
 
     /** @return HasMany<Module, $this> */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
 import CompanyLoginFields from '@/components/CompanyLoginFields.vue';
+import CompanyTestField from '@/components/CompanyTestField.vue';
 import OrganisationForm from '@/components/OrganisationForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { dashboard } from '@/routes';
@@ -19,6 +20,7 @@ const props = defineProps<{
         email: string;
         vat_id: string | null;
         phone: string | null;
+        is_test: boolean;
     };
     distributors: { id: number; name: string }[];
     loginMethods: { value: LoginMethod; label: string; available: boolean }[];
@@ -54,6 +56,7 @@ setLayoutProps({
                 :login-methods="loginMethods"
                 :company="company"
             />
+            <CompanyTestField :errors="errors" :checked="company.is_test" />
         </template>
     </OrganisationForm>
 </template>

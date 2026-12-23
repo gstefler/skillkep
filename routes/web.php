@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\Auth\CompanyLoginController;
+use App\Http\Controllers\Billing;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
@@ -84,11 +85,44 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->only(['index', 'create', 'store', 'destroy']);
         Route::put('manage/courses/{course}/companies', [Manage\CourseAccessController::class, 'companies'])
             ->name('manage.courses.companies.update');
+
+        // Billing reports and settlements (ADR-0010): read-only here, and
+        // limited to the own companies for a distributor admin.
+        Route::prefix('billing')->name('billing.')->group(function () {
+            Route::get('reports', [Billing\ReportController::class, 'index'])->name('index');
+            Route::get('reports/companies', [Billing\ReportController::class, 'companies'])->name('companies');
+            Route::get('reports/items', [Billing\ReportController::class, 'items'])->name('items');
+            Route::get('reports/export/{format}', [Billing\ReportController::class, 'export'])
+                ->whereIn('format', ['xlsx', 'pdf'])
+                ->name('export');
+            Route::get('settlements', [Billing\SettlementController::class, 'index'])->name('settlements.index');
+            Route::get('settlements/{settlement}', [Billing\SettlementController::class, 'show'])
+                ->whereNumber('settlement')
+                ->name('settlements.show');
+            Route::get('settlements/{settlement}/export/{format}', [Billing\SettlementController::class, 'export'])
+                ->whereIn('format', ['xlsx', 'pdf'])
+                ->name('settlements.export');
+        });
     });
 
     // Superadmin only: distributors, course upload, authoring and administration.
     Route::middleware('superadmin')->group(function () {
         Route::resource('distributors', DistributorController::class);
+
+        // Prices, discounts, and closing and invoicing billing periods (ADR-0010).
+        Route::prefix('billing')->name('billing.')->group(function () {
+            Route::post('items/exclude', [Billing\ItemController::class, 'exclude'])->name('items.exclude');
+            Route::post('items/restore', [Billing\ItemController::class, 'restore'])->name('items.restore');
+            Route::get('settlements/create', [Billing\SettlementController::class, 'create'])->name('settlements.create');
+            Route::post('settlements', [Billing\SettlementController::class, 'store'])->name('settlements.store');
+            Route::put('settlements/{settlement}/invoice', [Billing\SettlementController::class, 'invoice'])->name('settlements.invoice');
+            Route::delete('settlements/{settlement}', [Billing\SettlementController::class, 'destroy'])->name('settlements.destroy');
+            Route::get('pricing', [Billing\PricingController::class, 'index'])->name('pricing.index');
+            Route::put('pricing/prices', [Billing\PricingController::class, 'prices'])->name('pricing.prices');
+            Route::put('pricing/settings', [Billing\PricingController::class, 'settings'])->name('pricing.settings');
+            Route::get('pricing/discounts/{distributor}', [Billing\PricingController::class, 'editDiscounts'])->name('pricing.discounts.edit');
+            Route::put('pricing/discounts/{distributor}', [Billing\PricingController::class, 'updateDiscounts'])->name('pricing.discounts.update');
+        });
 
         Route::prefix('manage')->name('manage.')->group(function () {
             // Resumable chunked ZIP upload (JSON endpoints used by the upload page).

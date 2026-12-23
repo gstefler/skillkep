@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LoginMethod;
 use App\Enums\UserRole;
+use App\Services\Billing\BillingLedger;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -54,6 +55,12 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
         ];
+    }
+
+    /** The billing items of a deleted learner stay (ADR-0010). */
+    protected static function booted(): void
+    {
+        static::deleting(fn (User $user) => app(BillingLedger::class)->learnerDeleted($user));
     }
 
     public function isLearner(): bool
